@@ -1,0 +1,131 @@
+// Read-only browser smoke test. Point at the local dashboard or an offline report.
+const {chromium} = require('playwright')
+const assert = require('node:assert/strict')
+const {pathToFileURL} = require('node:url')
+const path = require('node:path')
+
+async function run(locale) {
+  const zh = locale === 'zh-CN'
+  const browser = await chromium.launch({headless:true})
+  try {
+    const page = await browser.newPage({viewport:{width:1440,height:1000}, timezoneId:'America/New_York', locale})
+    const errors = []
+    page.on('pageerror', e => errors.push(e.message))
+    const url = process.argv[2] || pathToFileURL(path.join(__dirname,'demo.html')).href
+    await page.goto(url)
+    await page.waitForSelector('#summary', {timeout:5000})
+    const read = () => page.evaluate(() => {
+      const rows = data.rows.filter(([day,i])=>day.startsWith(month.value) && selected(i))
+      const vals = rows.reduce((v, [day,i,...a])=>v.map((n,j)=>n+a[j]),[0,0,0,0])
+      const expected = vals.reduce((a,b)=>a+b,0)
+      const input = expected-vals[3]
+      const hit = input ? (100*vals[1]/input).toFixed(2)+'%' : T('Unknown')
+      return {
+        expected, hit,
+        actual: Number(document.querySelector('#total').textContent.replaceAll(',','')),
+        hitShown: document.querySelector('#hit').textContent,
+        stamp: document.querySelector('#stamp').textContent,
+        models: document.querySelectorAll('#byModel tr').length,
+        masked: !Array.from(document.body.innerText.matchAll(/(\S+)@/g)).some(m=>!m[1].includes("••")),
+        overflow: document.documentElement.scrollWidth-window.innerWidth,
+        warnings: document.querySelector('#warnings').textContent.length,
+        columns: [...document.querySelectorAll('#references tr')].every(r=>
+          [...r.cells].reduce((n,c)=>n+c.colSpan,0)===7)
+      }
+    })
+    // Long explanations should stay off the main dashboard until requested.
+    assert.equal(await page.locator('article p:visible,footer p:visible,#guide:visible').count(),0)
+    for(const topic of ['usage','estimate','monthly','price']){
+      await page.click('[data-help="'+topic+'"]')
+      assert(await page.locator('#guide[open] #'+topic+'[open]').isVisible())
+      assert.equal(await page.locator('#guide details[open]').count(),1)
+      if(topic==='estimate')await page.keyboard.press('Escape')
+      else await page.click('#guide button')
+      assert(!await page.locator('#guide').isVisible())
+    }
+    if(await page.locator('#showModels').isVisible()){
+      assert.equal((await read()).models,5)
+      await page.click('#showModels')
+      assert((await read()).models>5)
+      await page.click('#showModels')
+      assert.equal((await read()).models,5)
+    }
+    await page.check('#exact')
+    const info = await read()
+    assert(info.masked && info.columns && !info.overflow && info.models>0)
+    assert(info.stamp.includes('UTC') && !info.stamp.includes('NaN'))
+    assert.equal(info.actual,info.expected)
+    assert.equal(info.hitShown,info.hit)
+    if (url.startsWith('http:')) assert.equal(info.warnings,0)
+    const periods = await page.evaluate(()=>({
+      times:[...document.querySelectorAll('#references .range')].map(n=>n.textContent),
+      label:document.querySelector('#calendarMonth').textContent,
+      month:month.value, columnCount:document.querySelector('#calendar th')?.parentNode.cells.length,
+      hasNext:!document.querySelector('#nextPeriod').disabled
+    }))
+    assert.equal(periods.columnCount,6)
+    assert(zh ? /^\d{4} 年 \d{2} 月汇总$/.test(periods.label) : /^[A-Z][a-z]+ \d{4} summary$/.test(periods.label))
+    assert(periods.times.every(t=>/^\d{4}-\d{2}-\d{2} \d{2}:\d{2} → (\d{4}-\d{2}-\d{2} )?\d{2}:\d{2}$/.test(t)))
+    if(periods.hasNext){
+      await page.click('#nextPeriod')
+      assert.notEqual(await page.locator('#references .range').first().textContent(),periods.times[0])
+      await page.click('#previousPeriod')
+    }
+    await page.selectOption('#duration','5h')
+    const filtered = await page.locator('#references td:nth-child(2)').allTextContents()
+    assert(filtered.every(t=>t.includes(zh ? '5 小时' : '5-hour')))
+    await page.selectOption('#duration','')
+    // Every label exists in both languages, and switching keeps the current view.
+    const han = () => page.evaluate(() => {
+      const copy = document.querySelector('main').cloneNode(true)
+      copy.querySelector('#language').remove()
+      return /\p{Script=Han}/u.test(copy.textContent+document.title)
+    })
+    const lang = () => page.evaluate(() => document.documentElement.lang)
+    assert.equal(await lang(), zh ? 'zh-CN' : 'en')
+    assert.equal(await han(), zh)
+    const before = await read()
+    await page.click('#language')
+    assert.equal(await lang(), zh ? 'en' : 'zh-CN')
+    assert.equal(await han(), !zh)
+    assert.equal((await read()).actual, before.actual)
+    await page.reload()
+    assert.equal(await lang(), zh ? 'en' : 'zh-CN')
+    await page.click('#language')
+    await page.check('#exact')
+    assert.deepEqual(await page.evaluate(() => [...untranslated]), [])
+    // Only the live page shows this button, but it must fit in both.
+    await page.evaluate(() => { document.querySelector('#reload').hidden = false })
+    for(const width of [320,390,768]){
+      await page.setViewportSize({width,height:800})
+      await page.waitForTimeout(100)
+      assert.equal((await read()).overflow,0)
+      assert(await page.evaluate(()=>Array.from(document.querySelectorAll('.scroll')).every(e=>e.scrollWidth===e.clientWidth)))
+      assert((await page.locator('#references tr').count())<=4)
+    }
+    await page.setViewportSize({width:1440,height:1000})
+    const selection = await page.evaluate(()=>{
+      const [day,i] = data.rows.at(-1)
+      return [day.slice(0,7),String(i)]
+    })
+    await page.selectOption('#month',selection[0])
+    await page.selectOption('#who',selection[1])
+    const current = await read()
+    assert.equal(current.actual,current.expected)
+    assert.equal(current.hitShown,current.hit)
+    await page.selectOption('#model',{index:1})
+    assert.equal((await read()).models,1)
+    if(url.startsWith('http:')){
+      await Promise.all([page.waitForEvent('load'),page.click('#reload')])
+      assert.equal((await read()).models,1)
+    }
+    await page.setViewportSize({width:375,height:812})
+    await page.waitForTimeout(200)
+    assert.equal((await read()).overflow,0)
+    assert.deepEqual(errors,[])
+    console.log('Dashboard OK ('+locale+'): UTC, masking, token sums, cache rate, filters, responsive layout')
+  } finally {
+    await browser.close()
+  }
+}
+run('en-US').then(()=>run('zh-CN')).catch(e=>{console.error(e);process.exitCode=1})

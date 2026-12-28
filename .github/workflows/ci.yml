@@ -1,0 +1,32 @@
+name: Test
+on: [push, pull_request]
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - name: Build and test
+        run: |
+          rustup default stable
+          make test
+      - name: Test offline dashboard
+        run: |
+          npm install --no-save --package-lock=false playwright@1.66.1
+          npx playwright install --with-deps chromium
+          make test-browser
+      - name: Check source archive
+        run: |
+          make dist
+          mkdir "$RUNNER_TEMP/source"
+          tar xzf dist/token-meter-*.tar.gz --strip-components=1 -C "$RUNNER_TEMP/source"
+          cd "$RUNNER_TEMP/source"
+          make demo

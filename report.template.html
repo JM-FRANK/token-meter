@@ -1,0 +1,591 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Token Meter</title>
+<style>
+*{box-sizing:border-box}
+:root{--line:#e5eaf2;--muted:#62728b;--ink:#19263d;--blue:#3158bc;--pad:22px}
+body{margin:0;background:#f4f6f9;color:var(--ink);font:14px/1.5 Inter,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+main{max-width:1290px;padding:0 32px 30px;margin:auto}
+header,.tools,.pair,.brand,.filters,.legend,#updated,#pages,.precision{display:flex;align-items:center;gap:12px}
+header,.tools,.pair{justify-content:space-between}
+header{height:62px;border-bottom:1px solid #dfe4ec}
+.brand{font-size:19px;font-weight:720;letter-spacing:-.5px;white-space:nowrap}
+.logo{display:flex;align-items:end;justify-content:center;background:#1d3057;border-radius:9px;gap:3px;width:32px;height:32px;padding-bottom:7px}
+.logo i{width:4px;background:white;border-radius:1px;height:9px}.logo i:nth-child(2){height:18px;background:#9cf0d0}.logo i:last-child{height:13px}
+small,.muted{font-size:12px;color:var(--muted);font-weight:400}
+h1,h2,p{margin:0}h1{font-size:22px;letter-spacing:-.6px}h2{font-size:16px}
+.tools{margin:18px 0 14px;flex-wrap:wrap}
+.filters{flex-wrap:wrap;gap:8px}
+button,select{font:inherit;cursor:pointer;background:white;border:1px solid #d6dde7;border-radius:8px;color:var(--ink);padding:6px 10px;max-width:100%}
+button{font-size:12px;white-space:nowrap}
+button:hover,select:hover{border-color:#91a8dd}
+button:disabled{cursor:default;color:#94a0b5;border-color:var(--line)}
+.link,a{padding:3px 0;border:0;border-radius:0;background:none;color:var(--blue);font-size:12px;text-decoration:none}
+.link:hover,a:hover{text-decoration:underline}
+:focus-visible{outline:2px solid #4e79ce;outline-offset:2px}
+[hidden]{display:none!important}
+#model{max-width:244px}
+#warnings:not(:empty),.warn{color:#80551e;background:#fff4dc;border-radius:5px;padding:2px 6px;font-size:12px}
+#warnings:not(:empty){margin-bottom:12px;padding:8px 12px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 354px;gap:16px;align-items:stretch}
+section,aside,article{background:white;border:1px solid #e1e6ee;border-radius:14px;box-shadow:0 2px 5px #1c354005;min-width:0}
+section{padding:20px var(--pad) 15px;display:flex;flex-direction:column}
+.big{font-size:clamp(30px,3.4vw,46px);font-weight:680;letter-spacing:-1.6px;line-height:1.22;margin:4px 0 10px;overflow-wrap:anywhere}
+.legend{flex-wrap:wrap;gap:5px 20px}.legend span{white-space:nowrap;font-size:13px}.legend b{margin-left:6px}
+.dot{display:inline-block;height:9px;width:9px;margin-right:7px;background:var(--color);border-radius:3px;vertical-align:1px}
+.metrics{display:flex;gap:12px 32px;flex-wrap:wrap;margin:14px 0 0;padding-top:12px;border-top:1px solid var(--line)}
+.metrics b{font-size:20px;font-weight:630;display:block;line-height:1.35}
+.money{color:#10765e}
+.priceLink{color:var(--muted);padding:0;font-size:inherit}
+.priceLink::after{content:" ⓘ";color:#62728b}
+.metrics>div{font-size:12px}
+#plot{position:relative;flex:1;min-height:215px;margin:16px 0 3px}
+svg{position:absolute;inset:0;overflow:visible}svg text{fill:#6a7890;font:11px "Segoe UI",sans-serif}
+#tip{position:absolute;padding:10px 14px;border-radius:9px;background:#182641;color:white;pointer-events:none;line-height:1.9;box-shadow:0 5px 12px #17264220;font-size:12px;white-space:nowrap}
+.hit{fill:transparent}.hit:hover,.hit:focus{fill:#1c31540c;outline:none}
+aside{padding:18px 19px 8px}
+.scope{display:block;margin:2px 0}
+#limits{max-height:530px;overflow:auto}
+.quota{padding:11px 0;border-top:1px solid var(--line)}.quota:first-child{border:0}
+.quota .pair{gap:4px;flex-wrap:wrap}
+.quota strong{font-size:14px}
+.quota small{overflow-wrap:anywhere}
+.qrow{margin-top:6px;font-size:12px}
+.track{height:4px;border-radius:4px;background:#edf0f6;margin-top:3px;overflow:hidden}
+.track i{display:block;background:var(--color);height:100%;border-radius:4px}
+.old .track i{background:#abb6c7}.old{color:var(--muted)}
+.expired{background:#f4f1eb;color:#785c31;padding:1px 5px;border-radius:4px;font-size:11px;font-weight:400}
+article{margin-top:16px;padding-top:14px;overflow:hidden;scroll-margin-top:12px}
+article>.pair{padding:0 var(--pad) 12px;flex-wrap:wrap}
+.precision{gap:5px;cursor:pointer;font-size:13px;color:#415474;white-space:nowrap;margin-left:auto}
+.precision input{margin:0;accent-color:#4168d9;width:15px;height:15px}
+#unassigned{color:#805725}
+#accountCard>.pair,#monthRefs>.pair{justify-content:flex-start}
+#monthRefs select{margin-left:auto;font-size:13px}
+.scroll{overflow:auto}
+table{border-collapse:collapse;width:100%;text-align:right;font-size:13px;white-space:nowrap}
+td,th{padding:9px 14px;border-bottom:1px solid #edf0f5}
+th{background:#f7f9fc;font-size:12px;color:var(--muted);font-weight:500}
+th small{font-size:11px;margin-left:5px;color:#5773a7}
+td:first-child,th:first-child,table:not(#modelRows) :is(td,th):nth-child(2),#periods :is(td,th):nth-child(3){text-align:left}
+td:first-child,th:first-child{padding-left:var(--pad)}
+td:last-child,th:last-child{padding-right:var(--pad);font-weight:650}
+tbody tr:hover{background:#f7faff}
+tbody tr:last-child td,tfoot td{border:0}
+tfoot{font-weight:650;background:#f2f6fc}
+#modelRows td:first-child{font-weight:550}
+#calendar td small,#periods td small{display:block;margin-top:2px}
+#periods .range{font-weight:600}
+#calendar td:nth-last-child(-n+2),#periods td:nth-last-child(-n+2){color:#244dac;font-weight:600}
+.missing{color:var(--muted);font-weight:400}
+#pages{justify-content:flex-end;padding:10px var(--pad);gap:8px;border-top:1px solid var(--line)}
+#pages small{margin-right:4px}
+dialog{width:min(490px,92vw);max-height:85vh;border:none;border-radius:16px;padding:0 var(--pad) 10px;color:var(--ink);box-shadow:0 14px 60px #1a294a30}
+dialog::backdrop{background:#12213c55}
+dialog>.pair{padding:16px 0;position:sticky;top:0;background:white}
+details{border-top:1px solid var(--line);padding:12px 0}
+summary{cursor:pointer;font-weight:600}summary::marker{color:var(--blue)}
+details p{margin:8px 0 0;line-height:1.7;font-size:13px;color:#4b5c76;overflow-wrap:anywhere}
+@media(max-width:980px){
+ .grid{grid-template-columns:minmax(0,1fr)}
+ #limits{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));column-gap:24px;max-height:none}
+ main{padding:0 16px 22px}
+ #limits .quota{border-top:1px solid var(--line)}
+ .tools{margin-top:14px}.filters{max-width:100%}
+}
+@media(max-width:700px){
+ :root{--pad:14px}
+ main{padding:0 10px 18px}
+ header{height:56px}.brand{font-size:16px;gap:7px}.logo{width:28px;height:28px;padding-bottom:5px}
+ #updated{gap:10px}#stamp{position:absolute;right:12px;top:72px;font-size:11px}
+ h1{font-size:19px}h2{font-size:15px}
+ .tools{margin:12px 0;gap:10px}.filters{display:grid;grid-template-columns:auto minmax(0,1fr);width:100%}
+ select{min-width:0;width:100%;font-size:13px;padding:7px}
+ #model{grid-column:1/-1;max-width:100%}
+ .grid{gap:12px}section,aside{padding:14px var(--pad)}
+ aside{padding-bottom:4px}
+ .big{font-size:28px;letter-spacing:-1px}
+ .legend{gap:5px 12px}.legend span{font-size:12px}
+ .metrics{display:grid;grid-template-columns:auto auto auto;gap:9px;justify-content:space-between}
+ .metrics b{font-size:16px;overflow-wrap:anywhere}.metrics small,.metrics>div{font-size:11px}
+ #plot{min-height:185px}
+ article{margin-top:12px}
+ article>.pair{gap:8px}
+ #accountCard>.pair{display:grid;grid-template-columns:1fr auto}
+ #unassigned:not(:empty){grid-row:2;grid-column:span 2}#unassigned:empty{display:none}
+ #duration{width:auto}
+ #pages{justify-content:space-between;gap:4px}
+ #pages button{padding:6px 9px}
+}
+@media(max-width:980px){
+ table,tbody,tfoot{display:block}
+ thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ table tr{display:grid;align-items:center;gap:6px 7px;padding:12px var(--pad);border-top:1px solid var(--line)}
+ table td,table td:first-child,table td:last-child{padding:0;border:0;white-space:normal;overflow-wrap:anywhere;font-size:12px}
+ table tr td[data-label]{text-align:left!important;font-variant-numeric:tabular-nums}
+ td[data-label]::before{content:attr(data-label);display:block;color:var(--muted);font-size:11px;font-weight:400;margin-bottom:1px}
+ table tr td:only-child{grid-column:1/-1;color:var(--muted)}
+ #periods tr,#calendar tr{grid-template-columns:repeat(4,minmax(0,1fr))}
+ #periods tr td:first-child,#calendar tr td:first-child{grid-column:1/4;font-weight:600;font-size:13px}
+ #periods tr td:nth-child(2),#calendar tr td:nth-child(2){text-align:right;color:#526687}
+ #periods tr td:first-child small,#calendar tr td:first-child small{display:inline;margin-left:8px}
+ #periods tr td:nth-child(3){grid-column:1/-1}
+ #periods .range{font-size:12px}
+ #periods tr td small,#calendar tr td small{font-size:11px}
+ #periods tr td[colspan="2"],#calendar tr td[colspan="2"]{grid-column:span 2}
+ #accountRows tr,#modelRows tr{grid-template-columns:repeat(4,minmax(0,1fr))}
+ #accountRows tbody td:nth-child(2){grid-column:2/5;text-align:right}
+ #accountRows tfoot td:first-child,#modelRows tr td:first-child{grid-column:1/-1;font-size:13px;font-weight:600}
+ #accountRows td:nth-last-child(2),#modelRows td:nth-last-child(2){grid-column:span 2}
+ #accountRows td:last-child:not(:only-child),#modelRows td:last-child:not(:only-child){text-align:right!important}
+ #periods tr td[data-label],#calendar tr td[data-label]{align-self:start}
+}
+</style>
+<main>
+<header>
+<div class="brand"><span class="logo"><i></i><i></i><i></i></span><span translate="no">Token Meter</span></div>
+<div id="updated"><small id="stamp"></small><button class="link" data-help="usage">Help</button><button class="link" id="language" translate="no"></button><button id="reload">Refresh</button></div>
+</header>
+<div class="tools"><h1 id="heading">Usage on this computer</h1><div class="filters">
+<select id="month" aria-label="Month"></select><select id="who" aria-label="Tool or account"></select><select id="model" aria-label="Model"></select>
+</div></div>
+<p id="warnings" role="status"></p>
+<div class="grid">
+<section id="chartCard">
+<div class="pair"><h2>Monthly tokens</h2><small id="days"></small></div>
+<div class="big" id="total"></div><div class="legend" id="legend"></div>
+<div class="metrics">
+<div><small>Cache hit rate</small><b id="hit"></b></div>
+<div><button class="link priceLink" data-help="price">Cost at API prices</button><b class="money" id="cost"></b></div>
+<div><small>Tokens with a price</small><b id="priced"></b></div>
+</div>
+<div id="plot"><svg id="graph" width="100%" height="100%" role="img" aria-label="Stacked chart of daily usage"></svg><div id="tip" hidden></div></div>
+<div class="pair muted"><span>Daily usage, cache included</span><span id="zone"></span></div>
+</section>
+<aside><div class="pair"><h2>Subscription limits</h2><a href="#monthRefs">This computer's share ↓</a></div>
+<small class="scope">All devices · latest reading · UTC</small><div id="limits"></div></aside>
+</div>
+<article id="accountCard"><div class="pair"><h2>By account</h2><small id="unassigned"></small><label class="precision"><input type="checkbox" id="exact">Exact numbers</label></div>
+<div class="scroll"><table id="accountRows"><thead><tr><th>Tool</th><th>Account</th><th>Input</th><th>Cache read</th><th>Cache write</th><th>Output</th><th>Hit rate</th><th>API cost</th><th>Total</th></tr></thead><tbody id="body"></tbody><tfoot id="foot"></tfoot></table></div>
+</article>
+<article id="modelCard"><div class="pair"><h2>By model</h2><button id="showModels" class="link" aria-controls="byModel" aria-expanded="false" hidden></button></div>
+<div class="scroll"><table id="modelRows"><thead><tr><th>Model</th><th>Input</th><th>Cache read</th><th>Cache write</th><th>Output</th><th>Hit rate</th><th>API cost</th><th>Total</th></tr></thead><tbody id="byModel"></tbody></table></div>
+</article>
+<article id="monthRefs">
+<div class="pair"><h2>Limit windows · UTC</h2><button class="link" data-help="estimate">How estimates work</button>
+<select id="duration" aria-label="Window length"><option value="">All windows</option><option value="5h">5-hour</option><option value="weekly">Weekly</option></select></div>
+<div class="scroll"><table id="periods"><thead><tr><th>Tool and account</th><th>Window</th><th>Start and end</th><th>Account used</th><th>Tokens here</th><th>Share of limit<small>est.</small></th><th>Share of used<small>est.</small></th></tr></thead><tbody id="references"></tbody></table></div>
+<div id="pages"><small id="pageInfo" aria-live="polite"></small><button id="previousPeriod">Previous</button><button id="nextPeriod">Next</button></div>
+</article>
+<article id="calendar">
+<div class="pair"><h2 id="calendarMonth">Monthly summary</h2><button class="link" data-help="monthly">About this summary</button></div>
+<div class="scroll"><table><thead><tr><th>Tool and account</th><th>Limit</th><th>Resets this month</th><th>Tokens here</th><th>Share of limit<small>est.</small></th><th>Share of used<small>est.</small></th></tr></thead><tbody id="monthTotals"></tbody></table></div>
+</article>
+<dialog id="guide" aria-labelledby="guideTitle">
+<div class="pair"><h2 id="guideTitle">About these numbers</h2><form method="dialog"><button autofocus>Close</button></form></div>
+<details id="usage"><summary>Tokens and cache</summary>
+<p>The total includes requests we couldn't match to an account. Input, cache reads, cache writes and output are each counted once. Reasoning is already part of output.</p>
+<p>Cache hit rate = cache reads ÷ all input (regular input, cache reads and cache writes). K, M and B stand for thousand, million and billion.</p></details>
+<details id="price"><summary>Cost at API prices</summary>
+<p>Each request is converted to US dollars using standard text API prices as of <span id="priceDate"></span>. Prices follow the input length tier. If a cache write doesn't say how long it lasts, the short-term price is used.</p>
+<p id="coverage"></p><p>"Tokens with a price" is the share of tokens this cost covers. The cost is for comparison only and isn't your subscription bill.</p></details>
+<details id="estimate"><summary>Limit windows and this computer's share</summary>
+<p>Provider readings cover all your devices. This computer's share is worked out per account, so the model filter doesn't change it. Say the limit is 100, the account has used 50 and this computer used 30. That is 30% of the limit and 60% of what's been used.</p>
+<p>A window's start is worked out from its reset time and length. If it was reset early, the first reading of the new window marks the change. Windows that cross into another month are shown in full, and tokens are counted up to the last reading.</p>
+<p>An estimate needs at least 3 usable stretches of continuous activity in the same window. It uses the 25th percentile of limit used per token and starts over after each reset. Using other devices at the same time can skew it.</p>
+<p>If there isn't enough data, the share is shown as unknown. If the estimate is higher than the provider's own reading, it's marked as a conflict.</p></details>
+<details id="monthly"><summary>Months and resets</summary>
+<p>Usage is split by UTC month. Each reset we see adds one more full limit to the month. The 5-hour and weekly limits are separate, so don't add the two rows together.</p>
+<p>This computer's share of the limit is based on all the limits added up for the month. If the account's usage can't be split by month, that share is shown as unknown.</p></details>
+<details id="sources"><summary>Where the data comes from</summary>
+<p>Claude usage belongs to the session's owner, with limits read from the status line and local cache. Codex usage belongs to the account that created the session, with limits read from session logs. Usage after a plan change is listed separately.</p>
+<p>agy usage belongs to the account that was signed in when the conversation started. To update its limits, run <code translate="no">./token-meter report --refresh-agy</code>. If you switch between accounts on the same plan or reuse an old session, the account may be wrong.</p>
+<p><span id="archived"></span>Subscription limits always show the latest reading. The other tables follow the selected month. Refresh the live dashboard for new records, or update an offline report with <code translate="no">./token-meter report</code>.</p></details>
+</dialog>
+</main>
+<script>
+const data=/*DATA*/;
+const $=id=>document.getElementById(id), accounts=data.accounts, month=$('month'), who=$('who')
+// The page is written in English. Chinese text is looked up by its English source.
+const ZH={
+ "About these numbers":"统计说明",
+ "Help":"统计说明",
+ "Refresh":"刷新",
+ "Usage on this computer":"本机用量",
+ "Monthly tokens":"月度 Token",
+ "Cache hit rate":"缓存命中率",
+ "Cost at API prices":"等效 API 成本",
+ "Tokens with a price":"定价覆盖率",
+ "Daily usage, cache included":"每日用量 · 含缓存",
+ "Subscription limits":"官方账号额度",
+ "This computer's share ↓":"本机占比 ↓",
+ "All devices · latest reading · UTC":"全部设备 · 最新读数 · UTC",
+ "By account":"账号明细",
+ "Exact numbers":"精确值",
+ "Tool":"工具",
+ "Account":"账号",
+ "Input":"普通输入",
+ "Cache read":"缓存读取",
+ "Cache write":"缓存写入",
+ "Output":"输出",
+ "Hit rate":"命中率",
+ "API cost":"等效美元",
+ "Total":"合计",
+ "By model":"模型明细",
+ "Model":"模型",
+ "Limit windows · UTC":"额度窗口 · UTC",
+ "How estimates work":"估算说明",
+ "All windows":"全部周期",
+ "5-hour":"5 小时",
+ "Weekly":"每周",
+ "Tool and account":"工具与账号",
+ "Window":"周期",
+ "Start and end":"起止时间",
+ "Account used":"账号已用",
+ "Tokens here":"本机 Token",
+ "Share of limit":"本机占总额度",
+ "Share of used":"本机占账号已用",
+ "est.":"估算",
+ "Previous":"上一页",
+ "Next":"下一页",
+ "Monthly summary":"自然月汇总",
+ "About this summary":"汇总说明",
+ "Limit":"额度类型",
+ "Resets this month":"当月重置",
+ "Close":"关闭",
+ "Tokens and cache":"Token 与缓存",
+ "The total includes requests we couldn't match to an account. Input, cache reads, cache writes and output are each counted once. Reasoning is already part of output.":"本机总量包含未归属记录。普通输入、缓存读取、缓存写入和输出各计一次，推理已包含在输出中。",
+ "Cache hit rate = cache reads ÷ all input (regular input, cache reads and cache writes). K, M and B stand for thousand, million and billion.":"缓存命中率 = 缓存读取 ÷ 三类输入总量。K、M、B 分别表示千、百万、十亿。",
+ "Each request is converted to US dollars using standard text API prices as of":"按",
+ ". Prices follow the input length tier. If a cache write doesn't say how long it lasts, the short-term price is used.":"的标准文本 API 单价逐请求换算美元，按输入长度分档，未注明缓存写入时长时按短时计价。",
+ "\"Tokens with a price\" is the share of tokens this cost covers. The cost is for comparison only and isn't your subscription bill.":"覆盖率是已定价 Token 的占比。等效成本仅供参考，不代表订阅账单。",
+ "Limit windows and this computer's share":"额度窗口与本机占比",
+ "Provider readings cover all your devices. This computer's share is worked out per account, so the model filter doesn't change it. Say the limit is 100, the account has used 50 and this computer used 30. That is 30% of the limit and 60% of what's been used.":"官方读数包含所有设备。本机占比按账号计算，不受模型筛选影响。假设总额度 100，账号已用 50，本机用了 30，本机占总额度 30%，占账号已用 60%。",
+ "A window's start is worked out from its reset time and length. If it was reset early, the first reading of the new window marks the change. Windows that cross into another month are shown in full, and tokens are counted up to the last reading.":"窗口起点按重置时间和周期时长推算。提前切换时以新窗口首次读数为界。窗口明细包含跨月部分，本机用量只计至最后读数。",
+ "An estimate needs at least 3 usable stretches of continuous activity in the same window. It uses the 25th percentile of limit used per token and starts over after each reset. Using other devices at the same time can skew it.":"至少需要同一窗口内 3 段有效的连续活动样本。按每 Token 额度增量的第 25 百分位估算，每次重置后重新计算。其他设备同时使用可能影响结果。",
+ "If there isn't enough data, the share is shown as unknown. If the estimate is higher than the provider's own reading, it's marked as a conflict.":"样本不足或缺少分母时显示未知。估算超过官方已用量时提示冲突。",
+ "Months and resets":"自然月与重置次数",
+ "Usage is split by UTC month. Each reset we see adds one more full limit to the month. The 5-hour and weekly limits are separate, so don't add the two rows together.":"按 UTC 月份拆分跨月用量。每观测到一次重置，计入一份对应周期的额度。5 小时与每周额度分别计算，两行不可相加。",
+ "This computer's share of the limit is based on all the limits added up for the month. If the account's usage can't be split by month, that share is shown as unknown.":"本机占总额度按当月累计额度计算。账号已用部分无法按月拆分时，相应占比显示未知。",
+ "Where the data comes from":"来源与账号归属",
+ "Claude usage belongs to the session's owner, with limits read from the status line and local cache. Codex usage belongs to the account that created the session, with limits read from session logs. Usage after a plan change is listed separately.":"Claude 按会话所有者归属，从状态栏和本地缓存读取额度。Codex 按创建账号归属，从会话日志读取额度，切换套餐后的用量单列。",
+ "agy usage belongs to the account that was signed in when the conversation started. To update its limits, run":"agy 按创建会话时的登录记录归属。更新额度请运行",
+ ". If you switch between accounts on the same plan or reuse an old session, the account may be wrong.":"。同套餐切号或复用旧会话时，账号可能无法准确识别。",
+ "Subscription limits always show the latest reading. The other tables follow the selected month. Refresh the live dashboard for new records, or update an offline report with":"官方额度显示最新读数，其他表格随月份筛选。在线面板刷新后读取最新记录，离线报告需重新运行",
+ ".":"。",
+ "Month":"统计月份",
+ "Tool or account":"工具或账号",
+ "Stacked chart of daily usage":"每日用量堆叠柱状图",
+ "Window length":"额度周期",
+ "Sample data":"模拟数据",
+ "Sample usage":"模拟用量",
+ "Unknown":"未知",
+ "Unknown time":"时间未知",
+ "All tools and accounts":"全部工具与账号",
+ "{0} · all":"{0} · 全部",
+ "Usage before {0} UTC has been rolled up by day. It keeps the accounts, costs and limits recorded at that time. ":"{0} UTC 之前的用量按日归档，保留归档时的账号、成本和额度统计。",
+ "All models":"全部模型",
+ "Expired":"已过期",
+ "read {0}":"记录 {0}",
+ "resets {0}":"{0} 重置",
+ "Reset time unknown":"重置时间未知",
+ "No limits recorded yet":"暂无额度记录",
+ "No limits recorded for these accounts":"没有可归属的额度记录",
+ "Third-party ":"第三方 ",
+ "Reset early · ":"提前切换 · ",
+ "From first record · ":"首条记录起 · ",
+ "Expired · ":"已过期 · ",
+ "last read {0}":"读数 {0}",
+ "{0} summary":"{0}汇总",
+ "Conflicting data, not available":"数据冲突，暂不可用",
+ "{0} seen":"{0} 次",
+ "None seen":"未观测到",
+ "Samples: {0} of 3":"样本 {0}/3",
+ "{0} samples":"{0} 段样本",
+ "No limit windows in this month match your filters":"所选月份没有匹配的额度窗口",
+ "No limit summary for this month":"所选月份暂无可用的额度汇总",
+ "Used":"已用",
+ "Of limit (est.)":"占总额度 (估)",
+ "Of used (est.)":"占已用 (估)",
+ "Resets":"重置",
+ "Windows: {0} · page {1} of {2}":"{0} 个窗口 · {1} / {2}",
+ "Partial ":"部分 ",
+ "Unknown model":"未知模型",
+ "Tokens without a price: {0}. They are left out of the cost.":"{0} Token 未定价，已从成本中排除。",
+ "Active days: {0}":"活跃 {0} 天",
+ "Unassigned":"未归属",
+ "No usage on this computer this month":"该月没有本机用量记录",
+ "Show less":"收起",
+ "Show all {0} models":"查看全部 {0} 个模型",
+ "No model usage":"暂无模型用量",
+ "Day {0}":"{0} 日"
+}
+let lang=/^zh/i.test(navigator.language)?'zh':'en'
+try{lang=localStorage.getItem('token-meter-lang')||lang}catch{}
+const untranslated=new Set()
+function T(text,...values){
+ if(lang==='zh'&&!(text in ZH))untranslated.add(text)
+ return (lang==='zh'&&ZH[text]||text).replace(/\{(\d)\}/g,(_,i)=>values[i])
+}
+if(data.demo)$('heading').textContent='Sample usage'
+const staticText=[], walker=document.createTreeWalker(document.querySelector('main'),NodeFilter.SHOW_TEXT)
+while(walker.nextNode()){
+ const node=walker.currentNode, text=node.data.trim()
+ if(text&&!node.parentElement.closest('[translate=no]'))staticText.push([node,text,...node.data.split(text)])
+}
+const staticLabels=[...document.querySelectorAll('main [aria-label]')].map(el=>[el,el.getAttribute('aria-label')])
+const clockMs=()=>data.demo?data.generated*1000:Date.now()
+const colors={Claude:'#e47e4e',Codex:'#4168d9',agy:'#0e9a80'}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+const num=n=>n.toLocaleString('en-US'), sum=a=>a.reduce((x,y)=>x+y,0)
+const compact=new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:2}).format
+const detailCount=n=>$('exact').checked?num(n):compact(n)
+const utc=s=>new Date(s*1000).toISOString().slice(0,16).replace('T',' ')
+const shortTime=s=>s&&utc(s).slice(0,4)===utc(data.generated).slice(0,4)?utc(s).slice(5):s?utc(s):T('Unknown time')
+const dot=t=>'<i class="dot" style="--color:'+colors[t]+'"></i>'+esc(t)
+const monthName=m=>lang==='zh'?m.replace('-',' 年 ')+' 月':new Intl.DateTimeFormat('en-US',{month:'long',year:'numeric',timeZone:'UTC'}).format(Date.parse(m+'-01'))
+const model=$('model')
+$('zone').textContent=data.timezone
+function filters(){
+ const chosenMonth=month.value||data.month, chosenWho=who.value
+ month.replaceChildren(...[...new Set([data.month,...data.rows.map(r=>r[0].slice(0,7))])].sort().reverse().map(m=>new Option(monthName(m),m)))
+ month.value=chosenMonth
+ who.replaceChildren(new Option(T('All tools and accounts'),''))
+ for(const tool of Object.keys(colors)){
+  if(!accounts.some(a=>a.tool===tool))continue
+  who.add(new Option(T('{0} · all',tool),tool))
+  accounts.forEach((a,i)=>{if(a.tool===tool)who.add(new Option(tool+' · '+(a.unknown?T('Unassigned'):a.name),String(i)))})
+ }
+ who.value=chosenWho
+ modelOptions()
+}
+function translate(){
+ document.documentElement.lang=lang==='zh'?'zh-CN':'en'
+ for(const [node,text,before,after] of staticText)node.data=before+T(text)+after
+ for(const [el,text] of staticLabels)el.setAttribute('aria-label',T(text))
+ document.title='Token Meter · '+T(data.demo?'Sample data':'Usage on this computer')
+ $('language').textContent=lang==='zh'?'English':'中文'
+ $('language').lang=lang==='zh'?'en':'zh-CN'
+ $('stamp').textContent=(data.generated?utc(data.generated):T('Unknown time'))+' UTC'
+ $('warnings').textContent=(lang==='en'&&data.warningsEn||data.warnings).join(' · ')
+ $('priceDate').textContent=data.prices||T('Unknown')
+ $('archived').textContent=data.archivedBefore?T('Usage before {0} UTC has been rolled up by day. It keeps the accounts, costs and limits recorded at that time. ',data.archivedBefore):''
+ filters()
+}
+$('language').onclick=()=>{
+ lang=lang==='zh'?'en':'zh'
+ try{localStorage.setItem('token-meter-lang',lang)}catch{}
+ translate();render()
+}
+for(const button of document.querySelectorAll('[data-help]')){
+ button.onclick=()=>{
+  const guide=$('guide')
+  for(const group of guide.querySelectorAll('details'))group.open=group.id===button.dataset.help
+  guide.showModal()
+  guide.scrollTop=0
+ }
+}
+$('guide').addEventListener('click',event=>{
+ const dialog=event.currentTarget,rect=dialog.getBoundingClientRect()
+ if(event.target===dialog && (event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom))dialog.close()
+})
+$('reload').hidden=location.protocol==='file:'
+$('reload').onclick=()=>{sessionStorage.setItem('meter',JSON.stringify([month.value,who.value,model.value,$('exact').checked,$('duration').value,allModels,historyPage]));location.reload()}
+const modelName=name=>name==='未知模型'?T('Unknown model'):name
+function modelOptions(){
+ const chosen=model.value
+ model.replaceChildren(new Option(T('All models'),''))
+ const names=new Set((data.models||[]).filter(([date,i])=>date.startsWith(month.value)&&selected(i)).map(r=>r[2]))
+ for(const name of [...names].sort())model.add(new Option(modelName(name),name))
+ if(names.has(chosen))model.value=chosen
+}
+function selected(i){return !who.value||who.value===String(i)||who.value===accounts[i].tool}
+function limits(){
+ const out=[]
+ accounts.forEach((a,i)=>{
+  if(!selected(i)||a.unknown)return
+  const labels=a.tool==='Codex'?{prolite:'Pro 100',pro:'Pro 200',promax:'Pro 500',plus:'Plus'}:{max_5x:'Max 5×',max_20x:'Max 20×'}
+  const plan=labels[a.plan]||a.plan
+  const items=Object.entries(a.windows).sort((x,y)=>Number(y[0].includes('5'))-Number(x[0].includes('5')))
+  const allOld=items.length && items.every(([,v])=>v[1]&&v[1]*1000<=clockMs())
+  const expired='<span class="expired">'+T('Expired')+'</span>'
+  let html='<div class="pair"><strong>'+dot(a.tool)+' '+esc(plan)+(allOld?' '+expired:'')+'</strong><small>'+T('read {0}',shortTime(a.observed))+'</small></div><small>'+esc(a.name)+'</small>'
+  for(const [name,[used,reset]] of items){
+   const old=reset&&reset*1000<=clockMs()
+   const recorded=a.windowTimes?.[name]||a.observed
+   const extra=shortTime(recorded)===shortTime(a.observed)?'':'<small>'+T('read {0}',shortTime(recorded))+'</small>'
+   html+='<div class="qrow '+(old?'old':'')+'"><div class="pair"><span>'+esc(windowTitle(name))+' <b>'+Number(used.toFixed(2))+'%</b></span><span>'+(old&&!allOld?expired+' ':'')+(reset?T('resets {0}',shortTime(reset)):T('Reset time unknown'))+'</span></div><div class="track"><i style="width:'+Math.min(100,Math.max(0,used))+'%"></i></div>'+extra+'</div>'
+  }
+  out.push('<div class="quota" style="--color:'+colors[a.tool]+'">'+html+(items.length?'':'<p class="muted">'+T('No limits recorded yet')+'</p>')+'</div>')
+ })
+ $('limits').innerHTML=out.join('')||'<p class="muted">'+T('No limits recorded for these accounts')+'</p>'
+}
+const pct=n=>n==null?'<span class="missing">'+T('Unknown')+'</span>':n.toFixed(2)+'%'
+// Existing ledgers store Claude and Codex periods in Chinese.
+const windowKind=name=>/^5 小时|5h$/.test(name)?'5h':/^每周|weekly$/.test(name)?'weekly':''
+const windowTitle=name=>name.replace('gemini-','Gemini ').replace('3p-',T('Third-party ')).replace(/weekly|每周/,T('Weekly')).replace(/5h|5 小时/,T('5-hour')).replace(' 分钟',lang==='zh'?' 分钟':'-minute')
+function periodRange(v){
+ const start=utc(v.since), end=utc(v.early||v.reset)
+ const until=start.slice(0,10)===end.slice(0,10)?end.slice(11):end
+ const label=v.early?T('Reset early · '):!v.inferred?T('From first record · '):v.reset*1000<=clockMs()?T('Expired · '):''
+ const recorded=utc(v.observed)
+ const last=recorded.slice(0,10)===start.slice(0,10)?recorded.slice(11):shortTime(v.observed)
+ return '<span class="range">'+start+' → '+until+'</span><small>'+label+T('last read {0}',last)+'</small>'
+}
+let historyPage=0
+const smallScreen=matchMedia('(max-width:980px)')
+smallScreen.onchange=()=>{historyPage=0;references()}
+
+// Narrow screens reflow each row into a labelled grid. Table headings remain available to screen readers.
+function labelCells(id,labels){
+ for(const row of $(id).rows){
+  if(row.cells.length===1)continue
+  let column=0
+  for(const cell of row.cells){
+   if(labels[column]&&cell.colSpan===1)cell.dataset.label=labels[column]
+   column+=cell.colSpan
+  }
+ }
+}
+function references(){
+ const monthly=[], history=[]
+ const [y,m]=month.value.split('-').map(Number), from=Date.UTC(y,m-1,1)/1000, until=Date.UTC(y,m,1)/1000
+ $('calendarMonth').textContent=T('{0} summary',monthName(month.value))
+ const amount=v=>v.tokens!=null?'<td title="'+num(v.tokens)+'">'+detailCount(v.tokens)+'</td>':'<td class="missing">'+T('Unknown')+'</td>'
+ const ratios=v=>v.status==='conflict'?'<td colspan="2"><span class="warn">'+T('Conflicting data, not available')+'</span></td>':'<td>'+pct(v.total)+'</td><td>'+pct(v.consumed)+'</td>'
+ accounts.forEach((a,i)=>{
+  if(!selected(i)||a.unknown)return
+  for(const [period,ref] of Object.entries(a.refs||{})){
+   const prefix='<tr><td>'+dot(a.tool)+'<small>'+esc(a.name)+'</small></td><td>'+esc(windowTitle(period))+'</td>'
+   const cycles=(ref.history||[]).filter(v=>v.since<until && (v.early||v.reset)>from)
+   const aggregate=ref.monthly[month.value]
+   if(aggregate && (cycles.length || aggregate.resets || a.windows[period])){
+    const resets=aggregate.resets?T('{0} seen',aggregate.resets):T('None seen')
+    monthly.push(prefix+'<td>'+resets+'</td>'+amount(aggregate)+ratios(aggregate)+'</tr>')
+   }
+   for(const v of cycles){
+    if($('duration').value && windowKind(period)!==$('duration').value)continue
+    const detail=v.intervals<3?T('Samples: {0} of 3',v.intervals):T('{0} samples',v.intervals)
+    const row=prefix+'<td>'+periodRange(v)+'</td><td>'+pct(v.used)+'<small>'+detail+'</small></td>'+amount(v)+ratios(v)+'</tr>'
+    history.push({ts:v.observed,row})
+   }
+  }
+ })
+ history.sort((a,b)=>b.ts-a.ts)
+ const pageSize=smallScreen.matches?4:8
+ const pages=Math.max(1,Math.ceil(history.length/pageSize))
+ historyPage=Math.min(pages-1,Math.max(0,historyPage))
+ const start=historyPage*pageSize
+ $('references').innerHTML=history.slice(start,start+pageSize).map(v=>v.row).join('')||'<tr><td colspan="7">'+T('No limit windows in this month match your filters')+'</td></tr>'
+ $('monthTotals').innerHTML=monthly.join('')||'<tr><td colspan="6">'+T('No limit summary for this month')+'</td></tr>'
+ labelCells('references',['','','',T('Used'),T('Tokens here'),T('Of limit (est.)'),T('Of used (est.)')])
+ labelCells('monthTotals',['','',T('Resets'),T('Tokens here'),T('Of limit (est.)'),T('Of used (est.)')])
+ $('pages').hidden=pages===1
+ $('previousPeriod').disabled=historyPage===0
+ $('nextPeriod').disabled=historyPage>=pages-1
+ $('pageInfo').textContent=T('Windows: {0} · page {1} of {2}',history.length,historyPage+1,pages)
+}
+$('duration').onchange=()=>{historyPage=0;references()}
+$('previousPeriod').onclick=()=>{historyPage--;references()}
+$('nextPeriod').onclick=()=>{historyPage++;references()}
+let daily=[],allModels=false
+const modelLimit=5
+$('showModels').onclick=()=>{allModels=!allModels;render()}
+
+const empty=()=>[0,0,0,0,0,0],tokens=r=>sum(r.slice(0,4)),hit=r=>sum(r.slice(0,3))?pct(r[1]*100/sum(r.slice(0,3))):T('Unknown')
+const usd=r=>!tokens(r)||r[5]===tokens(r)?T('Unknown'):(r[5]?T('Partial '):'')+'$'+r[4].toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})
+function render(){
+ const [y,m]=month.value.split('-').map(Number)
+ daily=Array.from({length:new Date(Date.UTC(y,m,0)).getUTCDate()},()=>({Claude:0,Codex:0,agy:0}))
+ const rows=accounts.map(empty), totals=empty(), models=new Map()
+ let un=0
+ for(const [date,i,name,...counts] of data.models||data.rows.map(([d,j,...v])=>[d,j,'未知模型',...v,0,sum(v)])){
+  if(!date.startsWith(month.value)||!selected(i)||(model.value && name!==model.value))continue
+  daily[+date.slice(-2)-1][accounts[i].tool]+=tokens(counts)
+  if(!models.has(name))models.set(name,empty())
+  counts.forEach((n,j)=>{rows[i][j]+=n;totals[j]+=n;models.get(name)[j]+=n})
+  if(accounts[i].unknown)un+=tokens(counts)
+ }
+ const total=tokens(totals)
+ $('total').textContent=detailCount(total)
+ $('total').title=num(total)
+ $('hit').innerHTML=hit(totals)
+ $('cost').textContent=usd(totals)
+ $('priced').innerHTML=total?pct(100*(1-totals[5]/total)):'—'
+ $('coverage').textContent=totals[5]?T('Tokens without a price: {0}. They are left out of the cost.',detailCount(totals[5])):''
+ $('days').textContent=T('Active days: {0}',daily.filter(d=>sum(Object.values(d))).length)
+ $('legend').innerHTML=Object.keys(colors).map(t=>{
+  const n=sum(daily.map(d=>d[t]))
+  return n?'<span>'+dot(t)+'<b title="'+num(n)+'">'+detailCount(n)+'</b></span>':''
+ }).join('')
+ const cell=x=>'<td title="'+num(x)+'">'+detailCount(x)+'</td>'
+ const cells=v=>v.slice(0,4).map(cell).join('')+'<td>'+hit(v)+'</td><td>'+usd(v)+'</td>'+cell(tokens(v))
+ $('body').innerHTML=rows.map((row,i)=>{
+  const a=accounts[i]
+  return tokens(row)?'<tr><td>'+dot(a.tool)+'</td><td>'+(a.unknown?'<span class="warn">'+T('Unassigned')+'</span>':esc(a.name))+'</td>'+cells(row)+'</tr>':''
+ }).join('')||'<tr><td colspan="9">'+T('No usage on this computer this month')+'</td></tr>'
+ $('foot').innerHTML='<tr id="summary"><td colspan="2">'+T('Total')+'</td>'+cells(totals)+'</tr>'
+ const ranked=[...models.entries()].sort((a,b)=>tokens(b[1])-tokens(a[1]))
+ $('showModels').hidden=ranked.length<=modelLimit
+ $('showModels').setAttribute('aria-expanded',String(allModels))
+ $('showModels').textContent=allModels?T('Show less'):T('Show all {0} models',ranked.length)
+ $('byModel').innerHTML=(allModels?ranked:ranked.slice(0,modelLimit)).map(([key,v])=>'<tr><td>'+esc(modelName(key))+'</td>'+cells(v)+'</tr>').join('')||'<tr><td colspan="8">'+T('No model usage')+'</td></tr>'
+ const metrics=['Input','Cache read','Cache write','Output','Hit rate','API cost','Total'].map(s=>T(s))
+ labelCells('body',['','',...metrics])
+ labelCells('foot',['','',...metrics])
+ labelCells('byModel',['',...metrics])
+ $('unassigned').textContent=un?T('Unassigned')+' '+detailCount(un)+' · '+(100*un/total).toFixed(2)+'%':''
+ $('unassigned').title=un?num(un):''
+ limits();references();plot()
+}
+function plot(){
+ const graph=$('graph'), tip=$('tip'), w=graph.clientWidth,h=graph.clientHeight
+ const left=46,bottom=h-25,step=(w-left)/daily.length,height=bottom-10
+ const peak=Math.max(1,...daily.map(d=>sum(Object.values(d)))), base=10**Math.floor(Math.log10(peak))
+ const max=Math.ceil(peak/base*2)*base/2
+ let html=''
+ for(let j=0;j<=4;j++){
+  const y=bottom-height*j/4
+  html+='<path d="M'+left+' '+y+'H'+w+'" stroke="#e8edf4"/><text x="0" y="'+(y+4)+'">'+compact(Math.round(max*j/4))+'</text>'
+ }
+ daily.forEach((d,i)=>{
+  let y=bottom,x=left+i*step
+  for(const [tool,n] of Object.entries(d)){
+   if(!n)continue
+   const bar=n/max*height;y-=bar
+   html+='<rect x="'+(x+step*.15)+'" y="'+y+'" width="'+step*.70+'" height="'+Math.max(.7,bar)+'" rx="1.5" fill="'+colors[tool]+'"/>'
+  }
+  if(i===0||(i+1)%(w<500?5:3)===0)html+='<text x="'+(x+step/2)+'" y="'+(bottom+18)+'" text-anchor="middle">'+(i+1)+'</text>'
+  html+='<rect class="hit" tabindex="0" data-day="'+i+'" x="'+x+'" y="0" width="'+step+'" height="'+bottom+'"/>'
+ })
+ graph.innerHTML=html;tip.hidden=true
+ for(const el of graph.querySelectorAll('.hit')){
+  el.onpointerenter=el.onfocus=()=>{
+   const i=+el.dataset.day,d=daily[i]
+   tip.innerHTML='<b>'+T('Day {0}',i+1)+'　'+num(sum(Object.values(d)))+'</b>'+Object.entries(d).filter(([t,n])=>n).map(([t,n])=>'<br>'+dot(t)+'　'+num(n)).join('')
+   tip.hidden=false;tip.style.left=Math.max(0,Math.min(left+(i+1)*step,w-tip.offsetWidth))+'px';tip.style.top='3px'
+  }
+  el.onpointerleave=el.onblur=()=>tip.hidden=true
+ }
+}
+month.onchange=who.onchange=()=>{historyPage=0;allModels=false;modelOptions();render()}
+model.onchange=$('exact').onchange=render
+translate()
+if(location.protocol!=='file:'&&sessionStorage.getItem('meter')){
+ const [m,u,v,x,period,expand,page]=JSON.parse(sessionStorage.getItem('meter'))
+ sessionStorage.removeItem('meter')
+ if([...month.options].some(o=>o.value===m))month.value=m
+ if([...who.options].some(o=>o.value===u))who.value=u
+ modelOptions()
+ if([...model.options].some(o=>o.value===v))model.value=v
+ $('exact').checked=x
+ $('duration').value=period||''
+ allModels=!!expand
+ historyPage=page||0
+}
+render();new ResizeObserver(plot).observe($('plot'))
+setInterval(()=>{limits();references()},60000)
+</script>
+</html>
