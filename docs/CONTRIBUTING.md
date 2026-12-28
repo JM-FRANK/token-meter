@@ -6,9 +6,18 @@ Found a number that looks wrong? Please include a made-up log record, the client
 
 ## Finding your way around
 
-- `collector/` is the Rust collector. It only saves the fields needed for counting and assigning usage. Changes to the database must work with existing files.
-- `ledger.py` prepares the dashboard data, `pricing.py` calculates costs, and `subscriptions.py` estimates limit shares. When you update a price, link to the official page, note the date and test the long-input rate.
-- `web.py` serves the dashboard. `report.template.html` is used for both the live page and offline reports. Run `make demo` and check filters, windows and costs on desktop and phone widths.
+```
+token-meter     the command people run
+token_meter/    Python: reports, dashboard and maintenance commands
+collector/      Rust: the background collector and status line helper
+tests/          Python and browser tests
+scripts/        packaging
+docs/           guides, release notes and screenshots
+```
+
+- `collector/` only depends on the Python code to run archiving, through `token-meter retention`. The collector only saves the fields needed for counting and assigning usage. Changes to the database must work with existing files.
+- In `token_meter/`, `ledger.py` prepares the dashboard data, `pricing.py` calculates costs, and `subscriptions.py` estimates limit shares. When you update a price, link to the official page, note the date and test the long-input rate.
+- `web.py` serves the dashboard. `report.template.html` is used for both the live page and offline reports. Run `./token-meter demo` and check filters, windows and costs on desktop and phone widths.
 - `i18n.py` picks the language for terminal messages and translates stored text. Dashboard text is written in English, with the Chinese version in the `ZH` table in `report.template.html`. Please update both languages.
 
 ## Running the tests
@@ -57,18 +66,18 @@ The two programs, scripts and page template take about 3.24 MiB together. Run `m
 
 ## Making a source package
 
-Run `make dist` and look through the archive in `dist/`. It only contains files listed in `package_source.py`, so add new files there. Unpack it in an empty folder, then run `make test` and `make demo`. Screenshots must only show sample data. Never package local folders, build files, account settings, databases or reports.
+Run `make dist` and look through the archive in `dist/`. It only contains files listed in `scripts/package_source.py`, so add new files there. Unpack it in an empty folder, then run `make test` and `make demo`. Screenshots must only show sample data. Never package local folders, build files, account settings, databases or reports.
 
 English documents are the originals. When you change one, update its `.zh-CN.md` version too.
 
-Only submit work you have the right to license under Apache 2.0. Before sharing built programs, check the [dependency licenses](docs/dependencies.md).
+Only submit work you have the right to license under Apache 2.0. Before sharing built programs, check the [dependency licenses](dependencies.md).
 
 ## Making a release
 
 Run `make release` on a clean x86-64 Linux GNU machine. First check that the version matches in Cargo.toml, Cargo.lock, both READMEs and RELEASE.md. You'll need the `rust-docs` component for the standard library licenses. The build machine determines the oldest glibc that will work, so test every release on the systems you support.
 
 - `collector/build-release.sh` builds and tests the Rust programs, collects licenses and removes build paths.
-- `python3 package_release.py` packages the build with the public files. If you built on another machine, use `--bundle FOLDER` to point to its `collector/target/bundle`.
-- `python3 test_release.py` unpacks the result and tests a clean first start, sample logs, reports, live updates and upgrading.
+- `python3 scripts/package_release.py` packages the build with the public files. If you built on another machine, use `--bundle FOLDER` to point to its `collector/target/bundle`.
+- `tests/test_release.py` unpacks the result and tests a clean first start, sample logs, reports, live updates and upgrading.
 
 Upload the two archives and `SHA256SUMS` from `dist/release-VERSION/`, and use `RELEASE.md` as the release text. These commands don't create a repository, tag or release for you.

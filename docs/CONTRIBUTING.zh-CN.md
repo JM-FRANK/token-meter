@@ -6,9 +6,18 @@
 
 ## 开发与测试
 
-- 采集器位于 `collector/`，Rust 使用 Cargo.lock 固定依赖。解析器只保存计算与归属所需的字段。更新数据结构时要兼容现有 SQLite 索引。
-- `ledger.py` 生成面板数据，`pricing.py` 和 `subscriptions.py` 分别处理成本与订阅估算。更新价格时附上官方价格页、日期与长上下文分档测试。
-- `web.py` 提供本机网页，`report.template.html` 同时用于在线和离线报告。用 `make demo` 生成模拟面板，在桌面和手机宽度检查筛选、窗口及金额。
+```
+token-meter     用户运行的命令
+token_meter/    Python：报表、面板和维护命令
+collector/      Rust：后台采集器和状态栏助手
+tests/          Python 与浏览器测试
+scripts/        打包脚本
+docs/           文档、发行说明和截图
+```
+
+- 采集器位于 `collector/`，通过 `token-meter retention` 执行归档。Rust 使用 Cargo.lock 固定依赖。解析器只保存计算与归属所需的字段。更新数据结构时要兼容现有 SQLite 索引。
+- `token_meter/` 中，`ledger.py` 生成面板数据，`pricing.py` 和 `subscriptions.py` 分别处理成本与订阅估算。更新价格时附上官方价格页、日期与长上下文分档测试。
+- `web.py` 提供本机网页，`report.template.html` 同时用于在线和离线报告。用 `./token-meter demo` 生成模拟面板，在桌面和手机宽度检查筛选、窗口及金额。
 - `i18n.py` 选择终端语言，并翻译已存储的文本。面板文案以英文书写，中文位于 `report.template.html` 的 `ZH` 表。修改时请同时更新两种语言。
 
 在可写的项目根目录执行以下命令。测试用例自行生成模拟数据，不需要安装三家客户端。
@@ -49,15 +58,15 @@ cargo test --manifest-path collector/Cargo.toml --release --locked --test ingest
 
 ## 准备源码包
 
-执行 `make dist`，查看 `dist/` 中的归档清单。只打包 `package_source.py` 显式列出的公开文件。新增源码或文档时同步更新清单。在空目录解压后运行 `make test` 和 `make demo`。检查 README 截图仅来自模拟数据。文档以英文为准，修改时同步更新对应的 `.zh-CN.md`。不要连同本地目录、构建产物、账号配置、数据库或报告一起分发。
+执行 `make dist`，查看 `dist/` 中的归档清单。只打包 `scripts/package_source.py` 显式列出的公开文件。新增源码或文档时同步更新清单。在空目录解压后运行 `make test` 和 `make demo`。检查 README 截图仅来自模拟数据。文档以英文为准，修改时同步更新对应的 `.zh-CN.md`。不要连同本地目录、构建产物、账号配置、数据库或报告一起分发。
 
-提交前确认有权按项目的 Apache-2.0 许可证贡献相关内容。分发二进制前另行核对 [依赖声明](docs/dependencies.md)。
+提交前确认有权按项目的 Apache-2.0 许可证贡献相关内容。分发二进制前另行核对 [依赖声明](dependencies.md)。
 
 ## 制作 Release
 
 在干净的 Linux x86-64 GNU 构建机上执行 `make release`。在运行前核对 Cargo.toml、Cargo.lock、两份 README 和 RELEASE.md 版本一致。构建要求 Rust 工具链带有 rust-docs 组件，以便打包标准库许可文件。编译环境决定可执行文件的 glibc 兼容范围，每个发布版本均需在目标环境实际测试。
 
 - `collector/build-release.sh` 构建两个 Rust 程序，运行测试及基准，收集依赖许可并替换编译路径。用当前项目的 Cargo.lock 固定版本。
-- `python3 package_release.py` 仅使用指定的编译输出和公开文件。分机构建时，可用 `--bundle 目录` 指向取回的 `collector/target/bundle`。不要压缩个人运行目录。
-- `python3 test_release.py` 对最终压缩包进行解压测试，验证校验文件、空白 HOME、模拟日志、离线报表、网页启停、增量采集及覆盖升级。
+- `python3 scripts/package_release.py` 仅使用指定的编译输出和公开文件。分机构建时，可用 `--bundle 目录` 指向取回的 `collector/target/bundle`。不要压缩个人运行目录。
+- `tests/test_release.py` 对最终压缩包进行解压测试，验证校验文件、空白 HOME、模拟日志、离线报表、网页启停、增量采集及覆盖升级。
 - 仅将 `dist/release-版本号/` 内的两个压缩包与 `SHA256SUMS` 作为下载附件，`RELEASE.md` 用作发布正文。制作过程不会创建远端仓库、标签或发布记录。

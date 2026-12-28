@@ -54,7 +54,7 @@ Some cases can't be told apart: switching between accounts on the same plan with
 
 - **Tokens** are the sum of regular input, cache reads, cache writes and output. Codex already includes cached tokens in input and reasoning in output, so these aren't counted twice. Totals can look very large because they include cache. Turn on "Exact numbers" to see every digit.
 - **Cache hit rate** is cache reads divided by all three kinds of input. With no input, it's shown as unknown.
-- **Cost at API prices** uses the standard text prices in `pricing.py`, dated 2026-12-28 UTC. Every request is priced separately, including any higher rate for long input. If a cache write doesn't say how long it lasts, the short-term price is used. Tool calls, faster processing and other extras aren't included. Models without a known price count towards tokens but not cost. Archived usage keeps the cost calculated when it was archived.
+- **Cost at API prices** uses the standard text prices in `token_meter/pricing.py`, dated 2026-12-28 UTC. Every request is priced separately, including any higher rate for long input. If a cache write doesn't say how long it lasts, the short-term price is used. Tool calls, faster processing and other extras aren't included. Models without a known price count towards tokens but not cost. Archived usage keeps the cost calculated when it was archived.
 - **Subscription limits** cover the whole account on all your devices. Token Meter shows the last reading it has and doesn't guess what's left after that reading expires. Claude and Codex readings are picked up from local files. agy is only checked when you ask.
 
 All dates and reset times are in UTC. Log times with another offset are converted, and times without one are treated as UTC.
@@ -87,7 +87,7 @@ By default, Token Meter reads Claude's local limit cache, which may not be updat
 If you already have `~/.claude/statusline.sh`, it starts with `#!/usr/bin/env bash`, and it reads its input with `input=$(cat)` on a line of its own, run:
 
 ```sh
-python3 claude_statusline.py
+./token-meter statusline
 ```
 
 This saves a backup as `~/.claude/statusline.sh.before-token-meter`, then adds a silent step after the input is read. Use `--script PATH` for a script stored elsewhere, and `--remove` to take the step out again. Before moving Token Meter to another folder, remove the step, then add it back after the move.
@@ -104,7 +104,7 @@ The helper only reads the session ID and limits. It checks that the session belo
 
 ## Automatic archiving
 
-While the collector is running, it checks for old records when it starts and at the first log change of each UTC day. It has no timer, so it doesn't wake up when nothing is happening. A one-time import with `make once` never archives anything.
+While the collector is running, it checks for old records when it starts and at the first log change of each UTC day. It has no timer, so it doesn't wake up when nothing is happening. A one-time import with `./meterd once` never archives anything.
 
 - **What is kept:** requests and limit readings from the last 90 days, counted from midnight UTC. On December 28, that means everything from September 29, 00:00 UTC.
 - **What happens to older records:** they are added up by day, tool, account and model. Tokens, costs, hit rates and monthly reports are kept permanently.
@@ -113,7 +113,7 @@ While the collector is running, it checks for old records when it starts and at 
 - **Duplicates:** each archived request leaves a 16-byte fingerprint, so reading an old log again doesn't count it twice. The database keeps growing slowly and has no fixed size limit.
 - **Safety:** totals are saved and details removed in a single transaction. If anything fails, nothing changes. The database is compacted after the first cleanup, then at most every 30 days. This can briefly need extra disk space and block writes.
 
-Run `./token-meter retention` to preview what would be archived, or `python3 retention.py --apply` to do it now. Only Token Meter's own database is affected. Your client logs and backups are never touched.
+Run `./token-meter retention` to preview what would be archived, or `./token-meter retention --apply` to do it now. Only Token Meter's own database is affected. Your client logs and backups are never touched.
 
 ## Storage and backups
 
@@ -133,6 +133,6 @@ with sqlite3.connect('file:ledger.sqlite?mode=ro', uri=True) as src, sqlite3.con
 PY
 ```
 
-If you have a `usage.sqlite` file from an earlier version, run `make once`, put the file in the Token Meter folder and run `python3 migrate.py` before starting the collector for the first time. The old file is only read. Its records don't include model names, so they have no cost.
+If you have a `usage.sqlite` file from an earlier version, run `./meterd once`, put the file in the Token Meter folder and run `./token-meter migrate` before starting the collector for the first time. The old file is only read. Its records don't include model names, so they have no cost.
 
 Stop the collector and dashboard before updating or moving Token Meter. Before uninstalling, remove the status line step if you added it, and keep any database, backup or settings you still need.

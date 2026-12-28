@@ -11,14 +11,16 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-import demo
-import meter
+from token_meter import ROOT, demo, meter
+
+sys.path.insert(0, str(ROOT/'scripts'))
+import package_source as package
 
 
 class PublicTests(unittest.TestCase):
     def test_demo_is_isolated(self):
-        with patch('ledger.load', side_effect=AssertionError('read the live database')), \
-             patch('sources.codex_profiles', side_effect=AssertionError('read user profiles')):
+        with patch('token_meter.ledger.load', side_effect=AssertionError('read the live database')), \
+             patch('token_meter.sources.codex_profiles', side_effect=AssertionError('read user profiles')):
             data = demo.build()
         self.assertTrue(data['demo'])
         self.assertEqual({a['tool'] for a in data['accounts']}, {'Codex', 'Claude', 'agy'})
@@ -29,17 +31,18 @@ class PublicTests(unittest.TestCase):
     def test_first_run_help(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
-            for name in ['meter.py','ledger.py','migrate.py','sources.py','agy.py',
-                         'subscriptions.py','pricing.py','timestamps.py','web.py','i18n.py']:
-                shutil.copy(meter.BASE/name, root)
-            for entry in ['meter.py','web.py']:
-                run = subprocess.run([sys.executable, '-B', entry], cwd=root, env={'HOME':folder},
+            shutil.copy(ROOT/'token-meter', root)
+            shutil.copytree(ROOT/'token_meter', root/'token_meter')
+            (root/'collector').mkdir()
+            shutil.copy(ROOT/'collector/Cargo.toml', root/'collector')
+            for args in ([], ['watch'], ['web'], ['report']):
+                run = subprocess.run([sys.executable, '-B', 'token-meter', *args], cwd=root, env={'HOME':folder},
                                      capture_output=True, text=True, timeout=5)
-                self.assertEqual(run.returncode, 2)
-                self.assertIn('make once', run.stderr)
+                self.assertNotEqual(run.returncode, 0)
+                self.assertIn('make build', run.stderr)
                 self.assertNotIn('Traceback', run.stderr)
 
-    @unittest.skipUnless((meter.BASE/'meterd').is_file(), 'build meterd with make build')
+    @unittest.skipUnless((ROOT/'meterd').is_file(), 'build meterd with make build')
     def test_first_import_with_mock_home(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
@@ -52,7 +55,7 @@ class PublicTests(unittest.TestCase):
             log.write_text(json.dumps(event)+'\n')
             env = dict(HOME=str(home), PATH=os.defpath)
             for _ in range(2):
-                subprocess.run([meter.BASE/'meterd','once'],check=True,cwd=root,
+                subprocess.run([ROOT/'meterd','once'],check=True,cwd=root,
                                env=env,capture_output=True,timeout=10)
                 log.unlink(missing_ok=True)
             with closing(sqlite3.connect(root/'ledger.sqlite')) as db:
@@ -60,10 +63,19 @@ class PublicTests(unittest.TestCase):
                 self.assertEqual(row, (1,107))
 
 
+class CommandTests(unittest.TestCase):
+    def test_every_command_has_help(self):
+        with tempfile.TemporaryDirectory() as folder:
+            for args in ([], ['web'], ['report'], ['demo'], ['retention'], ['statusline'], ['migrate']):
+                run = subprocess.run([ROOT/'token-meter', *args, '--help'], cwd=folder, env={'HOME':folder,'PATH':os.environ['PATH']},
+                                     capture_output=True, text=True, timeout=5)
+                self.assertEqual((run.returncode, run.stderr), (0, ''))
+                self.assertIn(' '.join(['usage: token-meter', *args]), run.stdout)
+
+
 class ArchiveTests(unittest.TestCase):
     def test_allowlist_and_symlink(self):
         import tarfile
-        import package_source as package
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp).resolve()
             for name in package.FILES:

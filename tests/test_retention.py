@@ -9,12 +9,9 @@ import tempfile
 import time
 import unittest
 
-import ledger
-import migrate
-import retention
-from timestamps import epoch
+from token_meter import ROOT, ledger, migrate, retention
+from token_meter.timestamps import epoch
 
-BASE = Path(__file__).resolve().parent
 DAY = retention.DAY
 EDGE = epoch('2026-10-01T00:00:00Z')
 NOW = EDGE + 90 * DAY + 3600
@@ -24,7 +21,7 @@ class RetentionTests(unittest.TestCase):
     def setUp(self):
         self.db = sqlite3.connect(':memory:')
         self.addCleanup(self.db.close)
-        self.db.executescript((BASE/'collector/src/schema.sql').read_text())
+        self.db.executescript((ROOT/'collector/src/schema.sql').read_text())
 
     def event(self, key, ts, model='claude-opus-5-6', uid='a'):
         self.db.execute("""INSERT INTO events VALUES('Claude',?,'root','s',?,?,?,4,30,3,5,1)""",
@@ -110,16 +107,16 @@ class RetentionTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             retention.maintain(self.db,{},NOW-DAY)
 
-    @unittest.skipUnless((BASE/'meterd').is_file(), 'make build first')
+    @unittest.skipUnless((ROOT/'meterd').is_file(), 'make build first')
     def test_installed_watch_and_replay(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             home = root/'home'
             log = home/'.claude/projects/demo/a.jsonl'
             log.parent.mkdir(parents=True)
-            for name in ['meterd','retention.py','ledger.py','migrate.py','sources.py','agy.py',
-                         'pricing.py','timestamps.py','subscriptions.py','i18n.py']:
-                shutil.copy2(BASE/name, root/name)
+            for name in ['meterd','token-meter']:
+                shutil.copy2(ROOT/name, root/name)
+            shutil.copytree(ROOT/'token_meter', root/'token_meter')
             def event(mid):
                 return json.dumps(dict(type='assistant',timestamp='2001-12-12T12:00:00Z',
                     sessionId='s',requestId='r',message=dict(id=mid,

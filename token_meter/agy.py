@@ -6,7 +6,7 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from timestamps import epoch
+from .timestamps import epoch
 
 EMAIL = re.compile(r'server_oauth\.go:\d+\] applyAuthResult: email=([^,\s]+@[^,\s]+)')
 CREATED = re.compile(r'\] Created conversation ([\da-f-]{36})\b')

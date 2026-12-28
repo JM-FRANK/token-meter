@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Start the local collector and dashboard together from an unpacked release."""
+"""Collect usage and serve the dashboard, or run one of the other commands."""
 import os
 from pathlib import Path
 import sys
@@ -9,15 +9,18 @@ if sys.version_info < (3, 11):
 sys.dont_write_bytecode = True
 
 import argparse
+from importlib import import_module
 import signal
 import subprocess
 import time
 import tomllib
 
-from i18n import say
+from token_meter import ROOT, web
+from token_meter.i18n import say
 
-ROOT = Path(__file__).resolve().parent
 DAEMON = ROOT / 'meterd'
+COMMANDS = {'web':'web', 'report':'meter', 'demo':'demo', 'retention':'retention',
+            'statusline':'statusline', 'migrate':'migrate'}
 
 
 def version():
@@ -31,8 +34,6 @@ def ready():
 
 
 def start(port):
-    import web
-
     class Server(web.ThreadingHTTPServer):
         def service_actions(self):
             if proc.poll() is not None:
@@ -67,37 +68,52 @@ def start(port):
             proc.wait()
 
 
+def require_daemon():
+    if not os.access(DAEMON, os.X_OK):
+        sys.exit(say('meterd is missing or not executable. Unpack the Linux release, or run make build in the source folder.',
+                     '未找到可执行的 meterd。请解压 Linux 发行包，或在源码目录执行 make build。'))
+
+
 def main():
     os.umask(0o077)
     args = sys.argv[1:]
-    parser = argparse.ArgumentParser(description=say('Collect usage and serve the dashboard. Press Ctrl+C to stop.',
-                                                     '默认同时启动采集器与本机面板，按 Ctrl+C 停止。'),
-        epilog=say('Other commands: watch (collect only), web (dashboard only), report (save an offline report), '
-                   'retention (preview archiving), demo (report with sample data).',
-                   '其他命令：watch 持续采集，web 单独开网页，report 更新离线报告，'
-                   'retention 预览归档，demo 生成模拟报告。'))
-    parser.add_argument('--version', action='version', version='Token Meter '+version())
-    parser.add_argument('--port', type=int, default=18731, help=say('dashboard port', '本机面板端口'))
     action = args[0] if args else ''
-    if action == 'demo':
-        os.execv(sys.executable, [sys.executable, '-B', str(ROOT/'demo.py'), *args[1:]])
-    if action not in ('web', 'watch', 'report', 'retention'):
-        options = parser.parse_args(args)
-        if not 1 <= options.port <= 65535:
-            parser.error(say('Port must be between 1 and 65535', '端口范围为 1–65535'))
-    if not os.access(DAEMON, os.X_OK):
-        parser.error(say('meterd is missing or not executable. Unpack the Linux release, or run make build in the source folder.',
-                         '未找到可执行的 meterd。请解压 Linux 发行包，或在源码目录执行 make build。'))
-    if action == 'watch':
-        if len(args) != 1:
-            parser.error(say('watch takes no other arguments', 'watch 不接受其他参数'))
+    if action == 'watch' and len(args) == 1:
+        require_daemon()
         os.chdir(ROOT)
         os.execv(DAEMON, [str(DAEMON), 'watch'])
-    if action in ('web','report','retention'):
-        if action == 'report' and not set(args[1:]).intersection(('-h','--help')) and not ready():
-            subprocess.run([DAEMON,'once'],cwd=ROOT,stdout=subprocess.DEVNULL,check=True)
-        script = 'meter' if action == 'report' else action
-        os.execv(sys.executable,[sys.executable, '-B', str(ROOT/(script+'.py')), *args[1:]])
+    if action in COMMANDS:
+        if action == 'report' and not set(args[1:]).intersection(('-h', '--help')):
+            require_daemon()
+            if not ready():
+                subprocess.run([DAEMON, 'once'], cwd=ROOT, stdout=subprocess.DEVNULL, check=True)
+        sys.argv = ['token-meter '+action, *args[1:]]
+        return import_module('token_meter.'+COMMANDS[action]).main()
+    parser = argparse.ArgumentParser(
+        prog='token-meter', formatter_class=argparse.RawDescriptionHelpFormatter,
+        description=say('Collect usage and serve the dashboard. Press Ctrl+C to stop.',
+                        '默认同时启动采集器与本机面板，按 Ctrl+C 停止。'),
+        epilog=say("""other commands:
+  watch       only collect usage
+  web         only serve the dashboard
+  report      save an offline report, or print JSON
+  demo        create a report with sample data
+  retention   preview or run archiving
+  statusline  connect or disconnect the Claude status line
+  migrate     import an index from before 0.1.0""", """其他命令：
+  watch       仅持续采集
+  web         仅启动网页
+  report      保存离线报告或输出 JSON
+  demo        用模拟数据生成报告
+  retention   预览或执行归档
+  statusline  接入或移除 Claude 状态栏
+  migrate     导入 0.1.0 之前的索引"""))
+    parser.add_argument('--version', action='version', version='Token Meter '+version())
+    parser.add_argument('--port', type=int, default=web.PORT, help=say('dashboard port', '本机面板端口'))
+    options = parser.parse_args(args)
+    if not 1 <= options.port <= 65535:
+        parser.error(say('Port must be between 1 and 65535', '端口范围为 1–65535'))
+    require_daemon()
     start(options.port)
 
 

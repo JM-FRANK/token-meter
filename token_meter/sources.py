@@ -3,8 +3,8 @@ import base64
 import json
 import sqlite3
 
-import agy
-from timestamps import epoch
+from . import agy
+from .timestamps import epoch
 
 
 def masked_email(email):

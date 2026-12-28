@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """Build monthly usage reports. Only --refresh-agy calls agy to look up limits."""
 import argparse
 import json
@@ -12,12 +11,9 @@ from collections import Counter, defaultdict
 from datetime import UTC, datetime
 from pathlib import Path
 
-import agy
-import ledger
-import sources
-from i18n import english, say, stored
+from . import ROOT, agy, ledger, sources
+from .i18n import english, say, stored
 
-BASE = Path(__file__).resolve().parent
 HOME = Path.home()
 TOOLS = {'Claude': HOME / '.claude', 'Codex': HOME / '.codex', 'agy': HOME / '.gemini/antigravity-cli'}
 ERRORS = (OSError, ValueError, TypeError, KeyError, sqlite3.Error, OverflowError, AttributeError)
@@ -272,15 +268,15 @@ def cli(data, month):
 
 
 def load_report(month=None, refresh=False):
-    config = BASE / 'accounts.json'
+    config = ROOT / 'accounts.json'
     settings = json.loads(config.read_text()) if config.exists() else {}
-    data = ledger.load(BASE, HOME, TOOLS, settings, refresh)
+    data = ledger.load(ROOT, HOME, TOOLS, settings, refresh)
     data['month'] = month or datetime.now(UTC).strftime('%Y-%m')
     return data
 
 
 def render_html(data):
-    template = (BASE / 'report.template.html').read_text()
+    template = Path(__file__).with_name('report.template.html').read_text()
     data = dict(data, warningsEn=[english(w) for w in data['warnings']])
     return template.replace('/*DATA*/', json.dumps(data, ensure_ascii=False).replace('<', r'\u003c'))
 
@@ -291,9 +287,9 @@ def main():
     parser.add_argument('--month', help=say('UTC month to open, such as 2026-12', '选择 UTC 自然月，例如 2026-12'), type=lambda s: datetime.strptime(s, '%Y-%m').strftime('%Y-%m'))
     parser.add_argument('--refresh-agy', action='store_true', help=say('ask the official agy CLI for your current limits', '通过官方 agy usage 查询当前账号额度'))
     parser.add_argument('--json', action='store_true', help=say('print masked JSON only', '仅输出脱敏 JSON'))
-    parser.add_argument('--html', type=Path, default=BASE / 'report.html', help=say('where to save the report', '网页报告保存位置'))
+    parser.add_argument('--html', type=Path, default=ROOT / 'report.html', help=say('where to save the report', '网页报告保存位置'))
     args = parser.parse_args()
-    if not (BASE/'ledger.sqlite').is_file():
+    if not (ROOT/'ledger.sqlite').is_file():
         parser.error(say('Run make build and make once in the project folder first, or try make demo for sample data',
                          '请先在项目目录执行 make build 和 make once，或使用 make demo 查看模拟数据'))
     try:
@@ -311,7 +307,3 @@ def main():
     temp.write_text(content)
     temp.replace(args.html)
     print(say('\nReport ·', '\n网页月报 ·'), args.html.absolute())
-
-
-if __name__ == '__main__':
-    main()

@@ -8,8 +8,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Lock
 from urllib.parse import urlsplit
 
-import meter
-from i18n import say
+from . import ROOT, meter
+from .i18n import say
 
 HOST, PORT = '127.0.0.1', 18731
 BUSY = Lock()
@@ -67,7 +67,6 @@ def check(idle):
         conn.close()
 
 
-
 def serve():
     os.umask(0o077)
     with ThreadingHTTPServer((HOST, PORT), Dashboard) as server:
@@ -75,13 +74,14 @@ def serve():
         server.serve_forever()
 
 
-if __name__ == '__main__':
+def main():
+    global PORT
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--port', type=int, default=PORT)
     PORT = parser.parse_args().port
     if not 1 <= PORT <= 65535:
         parser.error(say('Port must be between 1 and 65535', '端口范围为 1–65535'))
-    if not (meter.BASE/'ledger.sqlite').is_file():
+    if not (ROOT/'ledger.sqlite').is_file():
         parser.error(say('Run make build and make once in the project folder first',
                          '请先在项目内执行 make build 和 make once'))
     try:

@@ -2,8 +2,7 @@ PYTHON ?= python3
 CARGO ?= cargo
 JOBS ?= 2
 TARGET := collector/target
-RUNTIME_FILES := token-meter meterd claude-sample claude_statusline.py retention.py meter.py web.py report.template.html \
-                 agy.py i18n.py ledger.py migrate.py pricing.py sources.py subscriptions.py timestamps.py
+RUNTIME_FILES = token-meter meterd claude-sample $(wildcard token_meter/*.py) token_meter/report.template.html
 CARGO_FLAGS := --manifest-path collector/Cargo.toml --target-dir $(TARGET) --release --locked -j $(JOBS)
 
 .PHONY: release retention build size clean-build once watch report web demo test test-python test-rust test-browser dist
@@ -14,7 +13,7 @@ build:
 	install -m 755 $(TARGET)/release/claude-sample claude-sample
 
 retention:
-	$(PYTHON) -B retention.py
+	$(PYTHON) -B token-meter retention
 
 size:
 	@du --bytes --total $(RUNTIME_FILES)
@@ -29,13 +28,13 @@ watch:
 	./meterd watch
 
 report:
-	$(PYTHON) -B meter.py
+	$(PYTHON) -B token-meter report
 
 web:
-	$(PYTHON) -B web.py
+	$(PYTHON) -B token-meter web
 
 demo:
-	$(PYTHON) -B demo.py
+	$(PYTHON) -B token-meter demo
 
 test: build
 	$(MAKE) test-rust
@@ -45,15 +44,15 @@ test-rust:
 	$(CARGO) test $(CARGO_FLAGS) -- --test-threads=1
 
 test-python:
-	$(PYTHON) -B -m unittest discover -v
+	$(PYTHON) -B -m unittest discover -s tests -v
 
 test-browser: demo
-	node test_dashboard.cjs
+	node tests/test_dashboard.cjs
 
 dist:
-	$(PYTHON) -B package_source.py
+	$(PYTHON) -B scripts/package_source.py
 
 release:
 	./collector/build-release.sh
-	$(PYTHON) -B package_release.py
-	$(PYTHON) -B test_release.py
+	$(PYTHON) -B scripts/package_release.py
+	$(PYTHON) -B -m unittest discover -s tests -p test_release.py -v

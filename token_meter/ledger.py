@@ -8,11 +8,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 import subprocess
 
-import agy
-import sources
-import pricing
-import subscriptions
-from migrate import snapshots
+from . import agy, pricing, sources, subscriptions
+from .migrate import snapshots
 
 
 def labels(db, home, tools, settings):

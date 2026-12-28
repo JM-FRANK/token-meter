@@ -3,16 +3,13 @@ import argparse
 import hashlib
 import json
 import os
-from pathlib import Path
 import sqlite3
 import time
 from datetime import UTC, datetime
 
-import ledger
-import subscriptions
-from i18n import say
+from . import ROOT, ledger, subscriptions
+from .i18n import say
 
-BASE = Path(__file__).resolve().parent
 DAY = 86400
 DAYS = 90
 
@@ -81,7 +78,7 @@ def maintain(db, settings, now=None, *, automatic=False, compact=True):
     now = time.time() if now is None else now
     cutoff = boundary(now)
     if not ledger.has_archive(db):
-        db.executescript((BASE/'collector/src/schema.sql').read_text())
+        db.executescript((ROOT/'collector/src/schema.sql').read_text())
     result = {'before_utc': datetime.fromtimestamp(cutoff, UTC).date().isoformat()}
     with db:
         db.execute('BEGIN IMMEDIATE')
@@ -122,13 +119,13 @@ def main():
     mode.add_argument('--auto', action='store_true', help=argparse.SUPPRESS)
     args = parser.parse_args()
     execute = args.apply or args.auto
-    path = (BASE/'ledger.sqlite').as_uri() + ('?mode=rw' if execute else '?mode=ro')
+    path = (ROOT/'ledger.sqlite').as_uri() + ('?mode=rw' if execute else '?mode=ro')
     try:
         db = sqlite3.connect(path, uri=True, timeout=4)
         try:
             db.execute('PRAGMA cache_size=-512')
             if execute:
-                config = BASE/'accounts.json'
+                config = ROOT/'accounts.json'
                 settings = json.loads(config.read_text()) if config.exists() else {}
                 result = maintain(db, settings, automatic=args.auto)
             else:
@@ -142,7 +139,3 @@ def main():
             f'Archiving did not finish ({type(exc).__name__}). Check the database, settings and free disk space.\n',
             f'归档或回收未完成 ({type(exc).__name__})，请检查数据库、配置与可用磁盘空间。\n'))
     print(json.dumps(result))
-
-
-if __name__ == '__main__':
-    main()

@@ -11,7 +11,7 @@ async function run(locale) {
     const page = await browser.newPage({viewport:{width:1440,height:1000}, timezoneId:'America/New_York', locale})
     const errors = []
     page.on('pageerror', e => errors.push(e.message))
-    const url = process.argv[2] || pathToFileURL(path.join(__dirname,'demo.html')).href
+    const url = process.argv[2] || pathToFileURL(path.join(__dirname,'..','demo.html')).href
     await page.goto(url)
     await page.waitForSelector('#summary', {timeout:5000})
     const read = () => page.evaluate(() => {

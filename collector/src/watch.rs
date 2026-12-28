@@ -242,7 +242,7 @@ fn maintain(db: &Connection, checked: &mut i64) {
     }
     *checked = day;
     let Ok(bin) = env::current_exe() else { return };
-    let helper = bin.with_file_name("retention.py");
+    let helper = bin.with_file_name("token-meter");
     if !helper.is_file() || env::current_dir().ok().as_deref() != bin.parent() {
         return;
     }
@@ -257,14 +257,14 @@ fn maintain(db: &Connection, checked: &mut i64) {
     let ok = std::process::Command::new("python3")
         .args(["-E", "-s", "-B"])
         .arg(helper)
-        .arg("--auto")
+        .args(["retention", "--auto"])
         .stdin(std::process::Stdio::null())
         .status()
         .is_ok_and(|s| s.success());
     if ok {
         let _ = db.execute("DELETE FROM issues WHERE path=':retention:'", []);
     } else {
-        eprintln!("Automatic retention failed; run python3 retention.py --apply");
+        eprintln!("Automatic retention failed; run ./token-meter retention --apply");
         let _=db.execute("INSERT OR REPLACE INTO issues VALUES(':retention:', '自动归档失败，请检查磁盘和 Python 环境')",[]);
     }
 }

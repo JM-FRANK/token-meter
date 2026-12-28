@@ -6,7 +6,7 @@ English | [简体中文](README.zh-CN.md)
 
 If you switch between coding agents, or between accounts, it's hard to say how much you've used this month. Token Meter reads the logs these tools already keep on your computer and puts everything on one local dashboard. There's nothing to sign up for, and your usage data stays on your machine.
 
-![Token Meter dashboard with sample data: daily usage, subscription limits and a per-account breakdown](docs/demo.png)
+![Token Meter dashboard with sample data: daily usage, subscription limits and a per-account breakdown](docs/images/demo.png)
 
 With it you can:
 
@@ -46,7 +46,7 @@ It's fine if you only use one of the three tools. Token Meter picks up whatever 
 | `./token-meter report` | Saves an offline report as `report.html` |
 | `./token-meter --port 18732` | Uses another port if 18731 is taken |
 
-You can leave the collector running. It sits idle until a log file changes and uses about 4 MB of memory. [How we measured that](CONTRIBUTING.md#resource-tests)
+You can leave the collector running. It sits idle until a log file changes and uses about 4 MB of memory. [How we measured that](docs/CONTRIBUTING.md#resource-tests)
 
 Detailed records are kept for 90 days. Older ones are rolled up into daily totals, so your monthly reports stay intact.
 
@@ -56,7 +56,7 @@ You can also [name your accounts, add more log folders](docs/usage.md#multiple-a
 
 Token Meter doesn't upload anything, and it doesn't save your conversations or login tokens. It does read local account files so it can show a masked email next to each account. The only command that goes online is `./token-meter report --refresh-agy`, which asks the official Antigravity CLI for your current limits.
 
-The dashboard is only reachable from your own computer, but it has no password, so please don't expose it to the internet. Your database and reports contain personal details such as account identifiers and usage patterns. Keep them out of bug reports and public repos. [More on privacy](SECURITY.md)
+The dashboard is only reachable from your own computer, but it has no password, so please don't expose it to the internet. Your database and reports contain personal details such as account identifiers and usage patterns. Keep them out of bug reports and public repos. [More on privacy](docs/SECURITY.md)
 
 ## Reading the numbers
 
@@ -76,7 +76,7 @@ make build
 ./token-meter
 ```
 
-Run `make test` to check your changes. The [contributing guide](CONTRIBUTING.md) covers the rest.
+Run `make test` to check your changes. The [contributing guide](docs/CONTRIBUTING.md) covers the rest.
 
 ## License
 

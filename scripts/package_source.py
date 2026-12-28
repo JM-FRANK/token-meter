@@ -7,17 +7,22 @@ import tarfile
 import tempfile
 import tomllib
 
-ROOT = Path(__file__).resolve().parent
+ROOT = Path(__file__).resolve().parent.parent
 FILES = """
-.github/workflows/ci.yml .gitignore LICENSE README.md README.zh-CN.md CONTRIBUTING.md CONTRIBUTING.zh-CN.md
-SECURITY.md SECURITY.zh-CN.md Makefile token-meter RELEASE.md docs/portable.md docs/portable.zh-CN.md
-accounts.example.json docs/usage.md docs/usage.zh-CN.md docs/dependencies.md docs/demo.png docs/demo.zh-CN.png
-agy.py claude_statusline.py demo.py i18n.py ledger.py meter.py migrate.py package_source.py package_release.py test_release.py
-pricing.py retention.py report.template.html sources.py subscriptions.py timestamps.py web.py
-test_dashboard.cjs test_meter.py test_public.py test_retention.py test_statusline.py test_ledger.py
+.github/workflows/ci.yml .gitignore LICENSE Makefile README.md README.zh-CN.md accounts.example.json token-meter
+token_meter/__init__.py token_meter/agy.py token_meter/demo.py token_meter/i18n.py token_meter/ledger.py
+token_meter/meter.py token_meter/migrate.py token_meter/pricing.py token_meter/report.template.html
+token_meter/retention.py token_meter/sources.py token_meter/statusline.py token_meter/subscriptions.py
+token_meter/timestamps.py token_meter/web.py
 collector/build-release.sh collector/Cargo.toml collector/Cargo.lock collector/src/agy.rs collector/src/logs.rs
 collector/src/main.rs collector/src/schema.sql collector/src/watch.rs
 collector/src/bin/claude-sample.rs collector/tests/ingest.rs
+docs/CONTRIBUTING.md docs/CONTRIBUTING.zh-CN.md docs/RELEASE.md docs/SECURITY.md docs/SECURITY.zh-CN.md
+docs/dependencies.md docs/portable.md docs/portable.zh-CN.md docs/usage.md docs/usage.zh-CN.md
+docs/images/demo.png docs/images/demo.zh-CN.png
+scripts/package_release.py scripts/package_source.py
+tests/test_dashboard.cjs tests/test_ledger.py tests/test_meter.py tests/test_public.py
+tests/test_release.py tests/test_retention.py tests/test_statusline.py
 """.split()
 
 
@@ -43,7 +48,7 @@ def build(root=ROOT):
             for name in sorted(FILES):
                 content = (root/name).read_bytes()
                 entry = tarfile.TarInfo(f'{prefix}/{name}')
-                entry.mode = 0o755 if name in ('meter.py','token-meter','collector/build-release.sh') else 0o644
+                entry.mode = 0o755 if name in ('token-meter','collector/build-release.sh') else 0o644
                 entry.size = len(content)
                 archive.addfile(entry, BytesIO(content))
         tmp.replace(dest)

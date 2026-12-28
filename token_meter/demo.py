@@ -1,12 +1,13 @@
 """Render a self-contained, deterministic preview with fictional activity."""
+import argparse
 import os
 import random
 import sqlite3
 from contextlib import closing
 from datetime import UTC, datetime
 
-import ledger
-import meter
+from . import ROOT, ledger, meter
+from .i18n import say
 
 
 def build():
@@ -20,7 +21,7 @@ def build():
         ('agy', 'lab@example.org', '', ['gemini-4-hydrogen']),
     ]
     with closing(sqlite3.connect(':memory:')) as db:
-        db.executescript((meter.BASE/'collector/src/schema.sql').read_text())
+        db.executescript((ROOT/'collector/src/schema.sql').read_text())
         for day in range(-4, 24):
             for index, (tool, account, plan, models) in enumerate(clients):
                 if day != 23 and rng.random() < .19:
@@ -47,8 +48,9 @@ def build():
         return dict(ledger.report(db, {}, {}, [], now), month='2026-12', demo=True)
 
 
-if __name__ == '__main__':
+def main():
+    argparse.ArgumentParser(description=say('Create demo.html with sample data.', '用模拟数据生成 demo.html。')).parse_args()
     os.umask(0o077)
-    dest = meter.BASE/'demo.html'
+    dest = ROOT/'demo.html'
     dest.write_text(meter.render_html(build()), encoding='utf-8')
     print(dest)

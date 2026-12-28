@@ -13,6 +13,7 @@
 | `./token-meter report --json` | 输出打码统计 JSON |
 | `./token-meter watch` | 仅持续采集 |
 | `./token-meter web` | 单独启动网页，适合已有采集器的用户 |
+| `./token-meter statusline` | 接入 Claude 状态栏，加 `--remove` 移除 |
 | `./token-meter retention` | 只读预览下次归档范围 |
 
 面板右上角可以切换语言。终端语言可用 `TOKEN_METER_LANG=zh` 或 `TOKEN_METER_LANG=en` 指定。
@@ -25,10 +26,23 @@
 
 多账号设置和可选的 Claude 状态栏接入见 `docs/usage.zh-CN.md`。状态栏接入由使用者选择。持续采集默认保留 90 天明细，更早的用量按日汇总。
 
+## 安装到用户目录
+
+Token Meter 可以在你自己的任何目录里运行。想在任意位置使用 `token-meter` 命令，可以装到家目录并添加链接：
+
+```sh
+mkdir -p ~/.local/share/token-meter ~/.local/bin
+tar -xzf token-meter-0.1.0-linux-x86_64.tar.gz -C ~/.local/share/token-meter --strip-components=1
+ln -s ~/.local/share/token-meter/token-meter ~/.local/bin/token-meter
+```
+
+需要 `~/.local/bin` 在 `PATH` 中。数据库和报告保存在 `~/.local/share/token-meter`。
+
 ## 更新与卸载
 
 1. 先退出当前程序，包括单独运行的采集器、网页和可能写入额度的客户端。备份整个旧目录或按 `docs/usage.zh-CN.md` 的备份说明保存 SQLite 数据。
 2. 将新包解压到临时目录，核对版本和许可文件。把新包中 `token-meter-linux-x86_64/` 下的程序文件复制到旧目录，保留旧目录其他文件。不要运行带删除选项的目录同步命令。
-3. 在原位置执行 `./token-meter --version` 和 `./token-meter`，检查历史统计。若曾接入 Claude 状态栏，迁移安装路径前先移除接入，迁移后重新接入。
+3. 从 0.1.0 升级时，可以删除主目录里的 `.py` 文件、`report.template.html`、`SECURITY.md` 和 `SECURITY.zh-CN.md`，它们已移到 `token_meter/` 和 `docs/`。
+4. 在原位置执行 `./token-meter --version` 和 `./token-meter`，检查历史统计。若曾接入 Claude 状态栏，迁移安装路径前先移除接入，迁移后重新接入。
 
 卸载时先停止程序和移除可选的状态栏接入。解压目录同时保存个人数据，请先备份。项目许可证见 `LICENSE`，依赖许可见 `THIRD-PARTY-NOTICES.txt` 和压缩的 Rust 标准库版权文件。

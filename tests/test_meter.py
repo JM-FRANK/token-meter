@@ -10,10 +10,7 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-import agy
-import i18n
-import meter
-import sources
+from token_meter import agy, i18n, meter, sources
 
 
 def jsonl(path, events):

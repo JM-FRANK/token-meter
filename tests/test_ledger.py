@@ -2,21 +2,17 @@ import json
 import sqlite3
 import unittest
 import zlib
-from pathlib import Path
 
-import ledger
-import meter
-import migrate
-import pricing
-import subscriptions as sub
-from timestamps import epoch
+from token_meter import ROOT, ledger, meter, migrate, pricing
+from token_meter import subscriptions as sub
+from token_meter.timestamps import epoch
 
 
 class LedgerTests(unittest.TestCase):
     def setUp(self):
         self.db = sqlite3.connect(':memory:')
         self.addCleanup(self.db.close)
-        self.db.executescript((Path(__file__).parent/'collector/src/schema.sql').read_text())
+        self.db.executescript((ROOT/'collector/src/schema.sql').read_text())
 
     def generate(self, settings=None):
         return ledger.report(self.db, settings or {}, {}, [], 2000000000)

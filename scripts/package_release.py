@@ -17,12 +17,9 @@ PLATFORM = 'linux-x86_64'
 BINARIES = ('meterd', 'claude-sample')
 BUNDLE = (*BINARIES, 'THIRD-PARTY-NOTICES.txt', 'RUST-LIBRARY-COPYRIGHT.html.gz', 'VERSION')
 RUNTIME = """
-LICENSE SECURITY.md SECURITY.zh-CN.md accounts.example.json
-docs/usage.md docs/usage.zh-CN.md docs/dependencies.md
-collector/Cargo.lock collector/src/schema.sql token-meter meter.py ledger.py
-agy.py sources.py timestamps.py pricing.py subscriptions.py migrate.py
-retention.py claude_statusline.py web.py demo.py i18n.py report.template.html
-""".split()
+LICENSE accounts.example.json token-meter collector/Cargo.lock collector/src/schema.sql
+docs/SECURITY.md docs/SECURITY.zh-CN.md docs/usage.md docs/usage.zh-CN.md docs/dependencies.md
+""".split() + [name for name in package_source.FILES if name.startswith('token_meter/')]
 
 
 def read(base, name):
@@ -42,7 +39,7 @@ def build(bundle, root=ROOT):
     files.update({name:read(bundle, name) for name in BUNDLE})
     files['README.md'] = read(root,'docs/portable.md')
     files['README.zh-CN.md'] = read(root,'docs/portable.zh-CN.md')
-    notes = read(root,'RELEASE.md')
+    notes = read(root,'docs/RELEASE.md')
     if not notes.startswith(f'# Token Meter {version}\n'.encode()):
         raise ValueError('Release notes version differs from Cargo.toml')
     for name in BINARIES:
@@ -64,7 +61,7 @@ def build(bundle, root=ROOT):
                 tarfile.open(fileobj=gz, mode='w|') as archive:
             for name, data in sorted(files.items()):
                 entry = tarfile.TarInfo(f'token-meter-{PLATFORM}/{name}')
-                entry.mode = 0o755 if name in (*BINARIES,'token-meter','meter.py') else 0o644
+                entry.mode = 0o755 if name in (*BINARIES,'token-meter') else 0o644
                 entry.size = len(data)
                 archive.addfile(entry, BytesIO(data))
         shutil.copyfile(source,out/source.name)

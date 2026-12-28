@@ -14,6 +14,6 @@ Normal collection makes no network requests. `--refresh-agy` runs the official C
 
 ## Reporting a problem
 
-For ordinary bugs, use `python3 demo.py` or a small made-up example to show the problem.
+For ordinary bugs, use `./token-meter demo` or a small made-up example to show the problem.
 
 If it involves personal data or unauthorized access, use the code host's private vulnerability reporting. If that isn't available, open a public issue that only asks for a private way to get in touch, without any sensitive details. Include the version, your platform, what you expected and steps with personal data removed.

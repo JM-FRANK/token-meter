@@ -1,9 +1,12 @@
 """Merge a read-only v1 index into the current ledger. Run after the first meterd once."""
+import argparse
 import json
 import os
 import sqlite3
 import zlib
-from pathlib import Path
+
+from . import ROOT
+from .i18n import say
 
 
 def snapshots(db, tool, uid, plan, ts, windows):
@@ -63,10 +66,11 @@ def merge(db, old):
     return inserted
 
 
-if __name__ == '__main__':
+def main():
+    argparse.ArgumentParser(description=say('Import usage.sqlite, an index from before 0.1.0.',
+                                            '导入 0.1.0 之前的索引 usage.sqlite。')).parse_args()
     os.umask(0o077)
-    base = Path(__file__).resolve().parent
-    with sqlite3.connect((base/'usage.sqlite').as_uri()+'?mode=ro', uri=True) as old, \
-            sqlite3.connect((base/'ledger.sqlite').as_uri()+'?mode=rw', uri=True) as db:
+    with sqlite3.connect((ROOT/'usage.sqlite').as_uri()+'?mode=ro', uri=True) as old, \
+            sqlite3.connect((ROOT/'ledger.sqlite').as_uri()+'?mode=rw', uri=True) as db:
         db.execute('BEGIN IMMEDIATE')
         print('Recovered records:', merge(db, old))

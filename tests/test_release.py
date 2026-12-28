@@ -6,6 +6,7 @@ from pathlib import Path
 import shutil
 import socket
 import subprocess
+import sys
 import tarfile
 import tempfile
 import time
@@ -13,6 +14,7 @@ import tomllib
 import unittest
 from urllib.request import urlopen
 
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent/'scripts'))
 from package_release import ROOT, PLATFORM, RUNTIME, BUNDLE
 
 VERSION = tomllib.loads((ROOT/'collector/Cargo.toml').read_text())['package']['version']
@@ -144,9 +146,3 @@ class ReleaseTests(unittest.TestCase):
             self.assertEqual((root/'accounts.json').read_text(),'{"aliases":{}}')
             self.assertEqual(sum(json.loads(run('report','--json'))['rows'][0][2:]),40)
             self.assertFalse((parent/'ledger.sqlite').exists())
-
-
-if __name__=='__main__':
-    if not ARCHIVE.is_file():
-        raise SystemExit('Build the archive with package_release.py first')
-    unittest.main(verbosity=2)

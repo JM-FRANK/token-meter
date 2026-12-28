@@ -7,9 +7,9 @@ import stat
 import tempfile
 import subprocess
 
-from i18n import say
+from . import ROOT
+from .i18n import say
 
-BASE = Path(__file__).resolve().parent
 ANCHOR = 'input=$(cat)\n'
 START = '# Token Meter: begin\n'
 END = '# Token Meter: end\n'
@@ -61,7 +61,7 @@ def install(path, helper, remove=False):
         tmp.unlink(missing_ok=True)
 
 
-if __name__ == '__main__':
+def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--remove', action='store_true')
@@ -69,6 +69,6 @@ if __name__ == '__main__':
                         help=say('path to your existing Bash status line script', '已有的 Bash 状态栏脚本路径'))
     args = parser.parse_args()
     try:
-        install(args.script, BASE/'claude-sample', args.remove)
+        install(args.script, ROOT/'claude-sample', args.remove)
     except (OSError, ValueError, subprocess.CalledProcessError) as exc:
         parser.error(str(exc))

@@ -9,17 +9,18 @@ import tempfile
 import time
 import unittest
 
-from claude_statusline import BASE, install, patch
+from token_meter import ROOT
+from token_meter.statusline import install, patch
 
 
 class StatusLineTest(unittest.TestCase):
-    @unittest.skipUnless((BASE/'claude-sample').is_file(), 'build claude-sample with make build')
+    @unittest.skipUnless((ROOT/'claude-sample').is_file(), 'build claude-sample with make build')
     def test_isolated_script(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             script = root/'statusline.sh'
             helper = root/'claude-sample'
-            shutil.copy2(BASE/'claude-sample', helper)
+            shutil.copy2(ROOT/'claude-sample', helper)
             # Never load or run a real user's shell configuration in tests.
             text = """#!/usr/bin/env bash
 input=$(cat)
@@ -32,7 +33,7 @@ printf 'Demo | ctx 42%%'
                 'accountUuid':'demo', 'organizationRateLimitTier':'default_claude_max_5x'}}))
             db = sqlite3.connect(root/'ledger.sqlite')
             self.addCleanup(db.close)
-            db.executescript((BASE/'collector/src/schema.sql').read_text())
+            db.executescript((ROOT/'collector/src/schema.sql').read_text())
             db.execute("INSERT INTO identities VALUES('Claude','demo-session','demo')")
             db.commit()
             t = int(time.time())
@@ -65,4 +66,4 @@ printf 'Demo | ctx 42%%'
 
     def test_no_guessing(self):
         with self.assertRaises(ValueError):
-            patch('#!/bin/bash\ncat\n',BASE/'claude-sample')
+            patch('#!/bin/bash\ncat\n',ROOT/'claude-sample')
