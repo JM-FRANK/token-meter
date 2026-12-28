@@ -97,6 +97,7 @@ class WindowTests(unittest.TestCase):
             return sub.summarize(points, local, 500, '5 小时')['current']
 
         stable = window([100]*10, 250)
+        self.assertEqual((stable['intervals'],stable['sampleGroups'],stable['samplePoints']), (10,3,10))
         self.assertEqual(stable['confidence'], 'high')
         self.assertEqual(stable['sampleCoverage'], .8)
         self.assertEqual(stable['rateSpread'], 0)
@@ -105,9 +106,43 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(window([100]*10, 1001)['confidence'], 'low')
         self.assertEqual(window([100]*3)['confidence'], 'low')
         self.assertNotIn('confidence', window([100, 0, 100]))
-        volatile = window([100, 400]*5)
-        self.assertAlmostEqual(volatile['rateSpread'], 1.2)
+        # Alternating jitter cancels within groups, sustained changes do not.
+        self.assertEqual(window([100,400]*5)['rateSpread'], 0)
+        volatile = window([100]*4+[400]*4+[100]*2)
+        self.assertAlmostEqual(volatile['rateSpread'], .75)
         self.assertEqual(volatile['confidence'], 'low')
+
+    def test_group_weighting_and_continuity(self):
+        self.assertEqual(list(sub._merge([(1,100)]*5)),[(3,300),(2,200)])
+        points = [(n*10,10+n,2000,'a') for n in range(12)]
+        # No tokens in the sixth interval. Neither neighboring run can bridge it.
+        local = [(n*10,100 if n<7 else 200) for n in range(2,12) if n!=7]
+        v = sub.summarize(points,local,500)['current']
+        self.assertEqual((v['sampleGroups'],v['samplePoints']),(3,9))
+        self.assertAlmostEqual(v['total'],6.5)
+        self.assertAlmostEqual(v['rateSpread'],.5)
+        # Five two-point samples meet the support threshold for a high grade.
+        v = sub.summarize([(i*10,i*2,2000,'a') for i in range(7)],
+                          [(i*10,100) for i in range(2,7)],500)['current']
+        self.assertEqual((v['confidence'],v['samplePoints']),('high',10))
+
+    def test_duration_gap_and_precision(self):
+        def evaluate(period,gap,change=1):
+            points=[(i*period,i*change,10000,'a') for i in range(5)]
+            events=[(ts,100) for i in range(1,5)
+                    for ts in range(i*period,(i-1)*period,-gap)]
+            return sub.summarize(points,events,9000)['current']
+        valid=evaluate(1800,180)
+        self.assertEqual((valid['sampleGroups'],valid['intervals']), (3,3))
+        self.assertEqual(evaluate(1801,180)['status'],'unknown')
+        self.assertEqual(evaluate(1800,181)['status'],'unknown')
+        self.assertEqual(evaluate(900,121,.5)['status'],'unknown')
+        self.assertNotIn('samplePoints',evaluate(900,120,.5))
+
+    def test_monthly_weighted_median(self):
+        self.assertEqual(sub._monthly_grade({'high':95,'medium':4,'low':1}),'high')
+        self.assertEqual(sub._monthly_grade({'high':50,'low':50}),'low')
+        self.assertEqual(sub._monthly_grade({'low':49,'medium':2,'high':49}),'medium')
 
     def test_confidence_across_archive_boundary(self):
         points = [(n*10, n, 1000, 'a') for n in range(7)]
@@ -122,13 +157,15 @@ class WindowTests(unittest.TestCase):
         report = resume()
         self.assertEqual(report['current']['confidence'], 'high')
         monthly = report['monthly']['1970-01']
-        self.assertEqual(monthly['confidence'], 'medium')
+        self.assertEqual(monthly['confidence'], 'high')
+        self.assertEqual(monthly['unratedShare'], 0)
         # Archives created before ratings were introduced retain their estimates.
-        del saved['months']['1970-01']['confidence']
-        for key in ('confidence', 'sampleCoverage', 'rateSpread'):
+        del saved['months']['1970-01']['weights'], saved['months']['1970-01']['rated']
+        for key in ('confidence', 'sampleCoverage', 'rateSpread', 'samplePoints', 'sampleGroups'):
             del saved['history'][0][key]
         legacy = resume()['monthly']['1970-01']
         self.assertEqual(legacy['total'], monthly['total'])
+        self.assertAlmostEqual(legacy['unratedShare'],600/1700)
         self.assertNotIn('confidence', legacy)
 
     def test_month_boundary_and_jitter(self):

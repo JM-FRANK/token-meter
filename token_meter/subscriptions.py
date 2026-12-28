@@ -5,11 +5,11 @@ from datetime import datetime, UTC
 from statistics import quantiles
 
 
-def confidence(intervals, coverage, spread):
-    """Grade the evidence for the conversion rate, not the probability of accuracy."""
-    if intervals >= 10 and coverage >= .8 and spread <= .25:
+def confidence(support, coverage, spread):
+    """Support counts percentage points for integer windows and stretches otherwise."""
+    if support >= 10 and coverage >= .8 and spread <= .25:
         return 'high'
-    if intervals >= 5 and coverage >= .5 and spread <= .5:
+    if support >= 5 and coverage >= .5 and spread <= .5:
         return 'medium'
     return 'low'
 
@@ -53,34 +53,76 @@ def cycles(samples):
     return groups
 
 
+def _merge(run):
+    """Group consecutive integer rises without crossing a rejected interval."""
+    i = 0
+    while i < len(run):
+        j, change = i, 0
+        while j < len(run) and change + run[j][0] <= 4:
+            change += run[j][0]
+            j += 1
+        # Prefer 3 + 2 over 4 + 1, for example.
+        if j == len(run)-1 and run[j][0] == 1 and change-run[j-1][0] >= 2:
+            j -= 1
+            change -= run[j][0]
+        yield change, sum(tokens for _, tokens in run[i:j])
+        i = j
+
+
 def rate(points, times, sums):
-    """Use only short uninterrupted activity between consecutive observed rises.
-    The lower quartile limits contamination by concurrent use on another machine.
-    A scale learned in one window is never reused for another.
-    """
+    """Fit this window only. Keep at least three distinct observations."""
     if len({p[3] for p in points if p[3]}) > 1:
-        return None, 0, 0, None
-    rates = []
-    sampled = 0
+        return None, 0, 0, None, {}
+    integer = all(float(p[1]).is_integer() for p in points)
+    duration, gap = (1800, 180) if integer else (900, 120)
+    runs = [[]]
     anchor = None
-    prev = points[0]
-    for p in points[1:]:
+    for prev, p in zip(points, points[1:]):
         ts, used = p[:2]
-        if used > prev[1]:
-            if anchor and 0 < used-anchor[1] <= 2 and ts-anchor[0] <= 900:
+        if used <= prev[1]:
+            continue
+        if anchor:
+            change = used-anchor[1]
+            if 0 < change <= 2 and ts-anchor[0] <= duration:
                 left, right = bisect_right(times, anchor[0]), bisect_right(times, ts)
                 stamps = [anchor[0], *times[left:right], ts]
                 tokens = sums[right]-sums[left]
-                if (tokens > 0 and max(b-a for a, b in zip(stamps, stamps[1:])) <= 120
-                        and ts - stamps[-2] <= 12):
-                    rates.append((used-anchor[1])/tokens)
-                    sampled += tokens
-            anchor = p
-        prev = p
-    if len(rates) < 3:
-        return None, len(rates), sampled, None
+                if (tokens > 0 and ts-stamps[-2] <= 12
+                        and max(b-a for a, b in zip(stamps, stamps[1:])) <= gap):
+                    runs[-1].append((change, tokens))
+                    anchor = p
+                    continue
+            if runs[-1]:
+                runs.append([])
+        anchor = p
+
+    raw = [pair for run in runs for pair in run]
+    sampled = sum(tokens for _, tokens in raw)
+    count = len(raw)
+    if count < 3:
+        return None, count, sampled, None, {}
+    details = {}
+    if integer:
+        groups = [pair for run in runs for pair in _merge(run)]
+        if len(groups) < 3:
+            groups = raw
+        # One vote per percentage point, at most four per group.
+        rates = [change/tokens for change, tokens in groups for _ in range(int(change))]
+        details = dict(samplePoints=len(rates), sampleGroups=len(groups))
+    else:
+        rates = [change/tokens for change, tokens in raw]
     lower, median, upper = quantiles(rates, n=4, method='inclusive')
-    return lower, len(rates), sampled, (upper-lower)/median
+    return lower, count, sampled, (upper-lower)/median, details
+
+
+def _monthly_grade(weights):
+    """Weighted median by estimated local quota, breaking ties conservatively."""
+    half = sum(weights.values()) / 2
+    if weights.get('low', 0) >= half:
+        return 'low'
+    if weights.get('high', 0) > half:
+        return 'high'
+    return 'medium'
 
 
 def _bucket():
@@ -134,7 +176,7 @@ def summarize(samples, local_events, now, period="", *, archived=None, historica
             months[month(reset_at)]['resets'] += 1
             if first < prev_end:
                 history[-1]['early'] = first
-        scale, intervals, sampled, spread = rate(points, times, sums)
+        scale, intervals, sampled, spread, details = rate(points, times, sums)
         left = bisect_left(times, boundary)
         right = bisect_right(times, last)
         tokens = sums[right]-sums[left] if right>left else None
@@ -145,7 +187,8 @@ def summarize(samples, local_events, now, period="", *, archived=None, historica
                       tokens=tokens)
         if latest['status'] == 'estimate':
             coverage = sampled/tokens
-            latest.update(confidence=confidence(intervals, coverage, spread),
+            support = details.get('samplePoints', intervals)
+            latest.update(**details, confidence=confidence(support, coverage, spread),
                           sampleCoverage=coverage, rateSpread=spread)
         history.append(latest)
         buckets = defaultdict(int)
@@ -173,18 +216,20 @@ def summarize(samples, local_events, now, period="", *, archived=None, historica
             months[month(times[left])]['missing'] = True
         for key, tokens in buckets.items():
             row = months[key]
-            # Keep the weakest contributing window. An old archive with
-            # ungraded usage cannot acquire a grade from a later window.
             if tokens:
-                grade = latest.get('confidence')
-                if row['covered']:
-                    grade = min(row.get('confidence'), grade, key=(None, 'low', 'medium', 'high').index)
-                row['confidence'] = grade
+                # A legacy monthly grade can only describe its original frozen month.
+                row.pop('confidence', None)
             row['covered'] += tokens
             if scale is None:
                 row['missing'] = True
             else:
-                row['local'] += tokens*scale
+                contribution = tokens*scale
+                row['local'] += contribution
+                if tokens and latest.get('confidence'):
+                    weights = row.setdefault('weights', {})
+                    grade = latest['confidence']
+                    weights[grade] = weights.get(grade, 0.) + contribution
+                    row['rated'] = row.get('rated', 0) + tokens
         prev_end = reset
     if freeze_before is not None:
         return dict(history=history, months=dict(months))
@@ -201,8 +246,16 @@ def summarize(samples, local_events, now, period="", *, archived=None, historica
         local = row['local'] if row['local'] and not row['missing'] else None
         measured = None if row['incomplete'] else row['used']
         val = ratios(local, measured, row['resets']*100)
-        if row.get('confidence') and (val.get('total') is not None or val.get('consumed') is not None):
-            val['confidence'] = row['confidence']
+        # Frozen months from earlier versions lack per-grade weights.
+        rated = row.get('rated', 0)
+        if month_tokens[key]:
+            val['unratedShare'] = max(0, month_tokens[key]-rated)/month_tokens[key]
+        if val.get('total') is not None or val.get('consumed') is not None:
+            if rated and rated == month_tokens[key]:
+                val['confidence'] = _monthly_grade(row['weights'])
+            elif row.get('confidence') and not rated:
+                val['confidence'] = row['confidence']
+                val.pop('unratedShare', None)
         val.update(resets=row['resets'], tokens=month_tokens[key] or None)
         monthly[key] = val
     if not history or (samples and (latest['observed'], latest['used'], latest['reset']) != tuple(samples[-1][:3])):

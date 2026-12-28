@@ -12,6 +12,12 @@ Terminal messages follow your system locale. Set `TOKEN_METER_LANG=en` or `TOKEN
 
 Some values in the JSON output, such as `5 小时` (5-hour) and `每周` (weekly), are always in Chinese because that's how they are stored in the database.
 
+## Date range
+
+Use **By month** to switch to today, yesterday, the last 7 or 30 days, this week, this year, all records or a custom range. Dates use UTC at report generation time, include both endpoints and start the week on Monday. Choose the same start and end for a single day. The dashboard's Refresh button retains your filters.
+
+Dates filter tokens, cost, cache hit rate and account and model details. For ranges longer than 92 days, the chart groups the selected days by month. Overlapping limit windows appear in full. Official limits always show the latest reading. The calendar summary appears only in the monthly view.
+
 ## Multiple accounts
 
 Copy [accounts.example.json](../accounts.example.json) to `accounts.json` in the same folder as Token Meter. Every field is optional. The example below is made up, so replace the folders with your own. If `CODEX_HOME` or `CLAUDE_CONFIG_DIR` is set, that folder is included automatically.
@@ -67,12 +73,10 @@ Prices come from [OpenAI](https://developers.openai.com/api/docs/pricing/) ([mod
 
 Say a limit is 100, the account has used 50, and Token Meter estimates that this computer used 30. That's 30% of the limit and 60% of what has been used.
 
-The estimate compares local tokens with the change between two provider readings in the same account and window. A stretch of activity is only used when:
+Token Meter looks at consecutive increases in usage for the same account and window. Each stretch must end within 12 seconds of the last local request and cover at most 2 percentage points.
 
-- it lasts no more than 15 minutes
-- there are no gaps longer than 120 seconds
-- the last request is within 12 seconds of the reading
-- the limit moved by no more than 2 percentage points
+- With whole-number readings throughout a window, a stretch can last up to 30 minutes with gaps up to 180 seconds. Adjacent qualifying stretches form groups of 2–4 percentage points. Isolated points stay in the sample and failed stretches break the group. If fewer than three groups remain, the original stretches are used. The rate for each group is its total increase divided by its total tokens. Each percentage point gives that rate one vote in the percentiles.
+- With fractional readings, stretches last up to 15 minutes with gaps up to 120 seconds. Each usable stretch has equal weight.
 
 With at least three such stretches, Token Meter takes the 25th percentile of limit used per token. It starts over in every window. Other devices, a mix of models, rounded readings and account switches can all skew the result. If the estimate is higher than the account's own usage, you'll see a conflict instead of a percentage. The masked JSON keeps both values as `raw` and `official` under `refs`.
 
@@ -80,13 +84,15 @@ With at least three such stretches, Token Meter takes the 25th percentile of lim
 
 Both shares use the same rating. Click a window's rating to see the sample count, coverage and spread. Coverage is the fraction of local tokens through the last reading that fall in usable stretches. Spread is the difference between the 75th and 25th percentiles of the per-token rates, divided by their median. These rules describe sample quality and cannot predict the probability that an estimate is correct.
 
-| Rating | Usable stretches | Coverage | Spread |
+| Rating | Percentage points (stretches for fractional readings) | Coverage | Spread |
 | --- | --- | --- | --- |
 | High | At least 10 | ≥ 80% | ≤ 25% |
 | Medium | At least 5 | ≥ 50% | ≤ 50% |
 | Low | All other usable estimates | | |
 
-The highest rating meeting all three conditions applies. Missing shares, conflicts and older archives without sampling details receive no rating. Monthly confidence takes the lowest rating among windows contributing local tokens. If any contributing window lacks a rating, the month has no rating. In the JSON report, `refs` uses `confidence` for the rating. Each rated window stores `sampleCoverage` and `rateSpread` as ratios, so 0.8 means 80%.
+The highest rating meeting all three conditions applies. Missing shares, conflicts and older archives without sampling details receive no rating. Monthly confidence uses the median rating weighted by the local quota estimated for that month in each window. Ties favor the lower rating. Unrated tokens appear as a share of local tokens and leave the month unrated. Frozen historical estimates are kept.
+
+In the JSON report, `refs` uses `confidence` for the rating and `intervals` for the original usable sample count. Integer windows include `sampleGroups` and `samplePoints` for the group count and total percentage points. Window `sampleCoverage` and `rateSpread` and monthly `unratedShare` use ratios, so 0.8 means 80%.
 
 ### Windows and months
 

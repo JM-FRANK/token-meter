@@ -95,6 +95,40 @@ async function run(locale) {
     assert(info.stamp.includes('UTC') && !info.stamp.includes('NaN'))
     assert.equal(info.actual,info.expected)
     assert.equal(info.hitShown,info.hit)
+    if(await page.evaluate(()=>data.demo)){
+      const checkDates = async (first,last,bars) => {
+        const values=await page.evaluate(([first,last])=>{
+          const rows=data.rows.filter(([day])=>day>=first && day<=last)
+          const expected=rows.reduce((n,row)=>n+row.slice(2).reduce((a,b)=>a+b,0),0)
+          return [expected,document.querySelectorAll('#graph .hit').length,
+                  document.querySelector('#calendar').hidden]
+        },[first,last])
+        assert.deepEqual(values,[(await read()).actual,bars,true])
+      }
+      for(const [mode,first,last,bars] of [
+        ['today','2026-12-24','2026-12-24',1],
+        ['yesterday','2026-12-23','2026-12-23',1],
+        ['week','2026-12-21','2026-12-24',4],
+        ['7','2026-12-18','2026-12-24',7],
+        ['30','2026-11-25','2026-12-24',30],
+        ['year','2026-01-01','2026-12-24',12],
+        ['all','2026-11-27','2026-12-24',28]]){
+        await page.selectOption('#range',mode)
+        await checkDates(first,last,bars)
+      }
+      await page.selectOption('#range','custom')
+      await page.fill('#fromDay','2026-11-29')
+      await page.fill('#toDay','2026-12-02')
+      await checkDates('2026-11-29','2026-12-02',4)
+      await page.click('#language')
+      await checkDates('2026-11-29','2026-12-02',4)
+      await page.click('#language')
+      await page.fill('#toDay','2026-10-01')
+      await checkDates('2026-10-01','2026-10-01',1)
+      assert.equal((await read()).actual,0)
+      await page.selectOption('#range','month')
+      assert.equal((await read()).actual,info.actual)
+    }
     if (url.startsWith('http:')) assert.equal(info.warnings,0)
     const periods = await page.evaluate(()=>({
       times:[...document.querySelectorAll('#references .range')].map(n=>n.textContent),
@@ -143,6 +177,9 @@ async function run(locale) {
       assert.equal((await read()).overflow,0)
       assert(await page.evaluate(()=>Array.from(document.querySelectorAll('.scroll')).every(e=>e.scrollWidth===e.clientWidth)))
       assert((await page.locator('#references tr').count())<=4)
+      await page.selectOption('#range','custom')
+      assert.equal((await read()).overflow,0)
+      await page.selectOption('#range','month')
     }
     await page.setViewportSize({width:1440,height:1000})
     const selection = await page.evaluate(()=>{
@@ -160,7 +197,9 @@ async function run(locale) {
     assert.equal((await read()).models,1)
     assert.equal(await page.inputValue('#who'),selection[1])
     if(url.startsWith('http:')){
+      await page.selectOption('#range','all')
       await Promise.all([page.waitForEvent('load'),page.click('#reload')])
+      assert.equal(await page.inputValue('#range'),'all')
       assert.equal((await read()).models,1)
     }
     await page.setViewportSize({width:375,height:812})
