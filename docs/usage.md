@@ -2,9 +2,11 @@
 
 English | [简体中文](usage.zh-CN.md)
 
-## Language
+## Language and appearance
 
 The dashboard follows your browser's language. Use the link at the top right to switch between English and Chinese, and it will remember your choice.
+
+The live dashboard and offline reports follow your system theme by default. Choose **Dark** or **Light** in the theme menu at the top of the page. Your browser remembers the selection. Choose **System** to switch automatically again.
 
 Terminal messages follow your system locale. Set `TOKEN_METER_LANG=en` or `TOKEN_METER_LANG=zh` to choose one yourself.
 

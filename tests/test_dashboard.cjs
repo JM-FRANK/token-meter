@@ -14,6 +14,30 @@ async function run(locale) {
     const url = process.argv[2] || pathToFileURL(path.join(__dirname,'..','demo.html')).href
     await page.goto(url)
     await page.waitForSelector('#summary', {timeout:5000})
+    const palette = () => page.evaluate(() => ({
+      scheme:getComputedStyle(document.documentElement).colorScheme,
+      background:getComputedStyle(document.body).backgroundColor,
+      surface:getComputedStyle(document.querySelector('#chartCard')).backgroundColor,
+      dialog:getComputedStyle(document.querySelector('#guide')).backgroundColor,
+      grid:getComputedStyle(document.querySelector('#graph path')).stroke,
+      bar:getComputedStyle(document.querySelector('#graph rect[fill]')).fill
+    }))
+    assert.equal(await page.inputValue('#theme'),'system')
+    await page.emulateMedia({colorScheme:'dark'})
+    await page.waitForSelector('html[data-theme="dark"]')
+    const dark = await palette()
+    assert.equal(dark.scheme,'dark')
+    assert.equal(dark.dialog,dark.surface)
+    await page.selectOption('#theme','light')
+    const light = await palette()
+    assert.equal(light.scheme,'light')
+    for(const key of ['background','surface','grid','bar'])assert.notEqual(light[key],dark[key])
+    await page.selectOption('#theme','system')
+    assert.deepEqual(await palette(),dark)
+    await page.emulateMedia({colorScheme:'light'})
+    await page.waitForSelector('html[data-theme="light"]')
+    assert.deepEqual(await palette(),light)
+    await page.selectOption('#theme','dark')
     const read = () => page.evaluate(() => {
       const rows = data.rows.filter(([day,i])=>day.startsWith(month.value) && selected(i))
       const vals = rows.reduce((v, [day,i,...a])=>v.map((n,j)=>n+a[j]),[0,0,0,0])
@@ -106,6 +130,8 @@ async function run(locale) {
     assert.equal((await read()).actual, before.actual)
     await page.reload()
     assert.equal(await lang(), zh ? 'en' : 'zh-CN')
+    assert.equal(await page.inputValue('#theme'),'dark')
+    assert.deepEqual(await palette(),dark)
     await page.click('#language')
     await page.check('#exact')
     assert.deepEqual(await page.evaluate(() => [...untranslated]), [])
@@ -130,6 +156,9 @@ async function run(locale) {
     assert.equal(current.hitShown,current.hit)
     await page.selectOption('#model',{index:1})
     assert.equal((await read()).models,1)
+    await page.selectOption('#theme','system')
+    assert.equal((await read()).models,1)
+    assert.equal(await page.inputValue('#who'),selection[1])
     if(url.startsWith('http:')){
       await Promise.all([page.waitForEvent('load'),page.click('#reload')])
       assert.equal((await read()).models,1)

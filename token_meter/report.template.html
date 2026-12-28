@@ -3,14 +3,45 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Token Meter</title>
+<script>
+const systemTheme=matchMedia('(prefers-color-scheme: dark)')
+let theme='system'
+try{
+ const saved=localStorage.getItem('token-meter-theme')
+ if(saved==='light'||saved==='dark')theme=saved
+}catch{}
+function applyTheme(){
+ document.documentElement.dataset.theme=theme==='system'?(systemTheme.matches?'dark':'light'):theme
+}
+applyTheme()
+systemTheme.addEventListener('change',applyTheme)
+</script>
 <style>
 *{box-sizing:border-box}
-:root{--line:#e5eaf2;--muted:#62728b;--ink:#19263d;--blue:#3158bc;--pad:22px}
-body{margin:0;background:#f4f6f9;color:var(--ink);font:14px/1.5 Inter,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
+:root{
+ color-scheme:light;--pad:22px;
+ --page:#f4f6f9;--surface:#fff;--head:#f7f9fc;--hover:#f7faff;--total:#f2f6fc;
+ --line:#e5eaf2;--border:#d6dde7;--ink:#19263d;--secondary:#4b5c76;--muted:#62728b;
+ --blue:#3158bc;--estimate:#244dac;--green:#10765e;--amber:#80551e;--warning:#fff4dc;
+ --track:#edf0f6;--old:#abb6c7;--hit:#1c31540c;--tip:#182641;--backdrop:#12213c55;
+ --claude:#e47e4e;--codex:#4168d9;--agy:#0e9a80;
+}
+:root[data-theme=dark]{
+ color-scheme:dark;
+ --page:#10151f;--surface:#192231;--head:#1e293b;--hover:#233149;--total:#23334c;
+ --line:#303e53;--border:#42536d;--ink:#e7edf7;--secondary:#c2cfe2;--muted:#a3b3cb;
+ --blue:#98baff;--estimate:#a5c4ff;--green:#63dfbb;--amber:#f7c47f;--warning:#412f20;
+ --track:#33435a;--old:#8393ac;--hit:#aecaff1a;--tip:#314460;--backdrop:#030914a8;
+ --claude:#fa9969;--codex:#759aff;--agy:#35c7a5;
+}
+body{margin:0;background:var(--page);color:var(--ink);font:14px/1.5 Inter,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-variant-numeric:tabular-nums}
 main{max-width:1290px;padding:0 32px 30px;margin:auto}
 header,.tools,.pair,.brand,.filters,.legend,#updated,#pages,.precision{display:flex;align-items:center;gap:12px}
 header,.tools,.pair{justify-content:space-between}
-header{height:62px;border-bottom:1px solid #dfe4ec}
+header{height:62px;border-bottom:1px solid var(--line)}
+.theme{position:relative;display:flex;align-items:center}
+.theme::before{content:"";position:absolute;left:10px;width:12px;height:12px;border:1.5px solid currentColor;border-radius:50%;background:linear-gradient(90deg,currentColor 50%,transparent 50%);pointer-events:none}
+#theme{width:auto;font-size:12px;padding:6px 6px 6px 30px}
 .brand{font-size:19px;font-weight:720;letter-spacing:-.5px;white-space:nowrap}
 .logo{display:flex;align-items:end;justify-content:center;background:#1d3057;border-radius:9px;gap:3px;width:32px;height:32px;padding-bottom:7px}
 .logo i{width:4px;background:white;border-radius:1px;height:9px}.logo i:nth-child(2){height:18px;background:#9cf0d0}.logo i:last-child{height:13px}
@@ -18,7 +49,7 @@ small,.muted{font-size:12px;color:var(--muted);font-weight:400}
 h1,h2,p{margin:0}h1{font-size:22px;letter-spacing:-.6px}h2{font-size:16px}
 .tools{margin:18px 0 14px;flex-wrap:wrap}
 .filters{flex-wrap:wrap;gap:8px}
-button,select{font:inherit;cursor:pointer;background:white;border:1px solid #d6dde7;border-radius:8px;color:var(--ink);padding:6px 10px;max-width:100%}
+button,select{font:inherit;cursor:pointer;background:var(--surface);border:1px solid var(--border);border-radius:8px;color:var(--ink);padding:6px 10px;max-width:100%}
 button{font-size:12px;white-space:nowrap}
 button:hover,select:hover{border-color:#91a8dd}
 button:disabled{cursor:default;color:#94a0b5;border-color:var(--line)}
@@ -27,24 +58,24 @@ button:disabled{cursor:default;color:#94a0b5;border-color:var(--line)}
 :focus-visible{outline:2px solid #4e79ce;outline-offset:2px}
 [hidden]{display:none!important}
 #model{max-width:244px}
-#warnings:not(:empty),.warn{color:#80551e;background:#fff4dc;border-radius:5px;padding:2px 6px;font-size:12px}
+#warnings:not(:empty),.warn{color:var(--amber);background:var(--warning);border-radius:5px;padding:2px 6px;font-size:12px}
 #warnings:not(:empty){margin-bottom:12px;padding:8px 12px}
 .grid{display:grid;grid-template-columns:minmax(0,1fr) 354px;gap:16px;align-items:stretch}
-section,aside,article{background:white;border:1px solid #e1e6ee;border-radius:14px;box-shadow:0 2px 5px #1c354005;min-width:0}
+section,aside,article{background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:0 2px 5px #1c354005;min-width:0}
 section{padding:20px var(--pad) 15px;display:flex;flex-direction:column}
 .big{font-size:clamp(30px,3.4vw,46px);font-weight:680;letter-spacing:-1.6px;line-height:1.22;margin:4px 0 10px;overflow-wrap:anywhere}
 .legend{flex-wrap:wrap;gap:5px 20px}.legend span{white-space:nowrap;font-size:13px}.legend b{margin-left:6px}
 .dot{display:inline-block;height:9px;width:9px;margin-right:7px;background:var(--color);border-radius:3px;vertical-align:1px}
 .metrics{display:flex;gap:12px 32px;flex-wrap:wrap;margin:14px 0 0;padding-top:12px;border-top:1px solid var(--line)}
 .metrics b{font-size:20px;font-weight:630;display:block;line-height:1.35}
-.money{color:#10765e}
+.money{color:var(--green)}
 .priceLink{color:var(--muted);padding:0;font-size:inherit}
-.priceLink::after{content:" ⓘ";color:#62728b}
+.priceLink::after{content:" ⓘ";color:var(--muted)}
 .metrics>div{font-size:12px}
 #plot{position:relative;flex:1;min-height:215px;margin:16px 0 3px}
-svg{position:absolute;inset:0;overflow:visible}svg text{fill:#6a7890;font:11px "Segoe UI",sans-serif}
-#tip{position:absolute;padding:10px 14px;border-radius:9px;background:#182641;color:white;pointer-events:none;line-height:1.9;box-shadow:0 5px 12px #17264220;font-size:12px;white-space:nowrap}
-.hit{fill:transparent}.hit:hover,.hit:focus{fill:#1c31540c;outline:none}
+svg{position:absolute;inset:0;overflow:visible}svg text{fill:var(--muted);font:11px "Segoe UI",sans-serif}
+#tip{position:absolute;padding:10px 14px;border-radius:9px;background:var(--tip);color:white;pointer-events:none;line-height:1.9;box-shadow:0 5px 12px #17264220;font-size:12px;white-space:nowrap}
+.hit{fill:transparent}.hit:hover,.hit:focus{fill:var(--hit);outline:none}
 aside{padding:18px 19px 8px}
 .scope{display:block;margin:2px 0}
 #limits{max-height:530px;overflow:auto}
@@ -53,44 +84,44 @@ aside{padding:18px 19px 8px}
 .quota strong{font-size:14px}
 .quota small{overflow-wrap:anywhere}
 .qrow{margin-top:6px;font-size:12px}
-.track{height:4px;border-radius:4px;background:#edf0f6;margin-top:3px;overflow:hidden}
+.track{height:4px;border-radius:4px;background:var(--track);margin-top:3px;overflow:hidden}
 .track i{display:block;background:var(--color);height:100%;border-radius:4px}
-.old .track i{background:#abb6c7}.old{color:var(--muted)}
-.expired{background:#f4f1eb;color:#785c31;padding:1px 5px;border-radius:4px;font-size:11px;font-weight:400}
+.old .track i{background:var(--old)}.old{color:var(--muted)}
+.expired{background:var(--warning);color:var(--amber);padding:1px 5px;border-radius:4px;font-size:11px;font-weight:400}
 article{margin-top:16px;padding-top:14px;overflow:hidden;scroll-margin-top:12px}
 article>.pair{padding:0 var(--pad) 12px;flex-wrap:wrap}
-.precision{gap:5px;cursor:pointer;font-size:13px;color:#415474;white-space:nowrap;margin-left:auto}
-.precision input{margin:0;accent-color:#4168d9;width:15px;height:15px}
-#unassigned{color:#805725}
+.precision{gap:5px;cursor:pointer;font-size:13px;color:var(--secondary);white-space:nowrap;margin-left:auto}
+.precision input{margin:0;accent-color:var(--codex);width:15px;height:15px}
+#unassigned{color:var(--amber)}
 #accountCard>.pair,#monthRefs>.pair{justify-content:flex-start}
 #monthRefs select{margin-left:auto;font-size:13px}
 .scroll{overflow:auto}
 table{border-collapse:collapse;width:100%;text-align:right;font-size:13px;white-space:nowrap}
-td,th{padding:9px 14px;border-bottom:1px solid #edf0f5}
-th{background:#f7f9fc;font-size:12px;color:var(--muted);font-weight:500}
-th small{font-size:11px;margin-left:5px;color:#5773a7}
+td,th{padding:9px 14px;border-bottom:1px solid var(--line)}
+th{background:var(--head);font-size:12px;color:var(--muted);font-weight:500}
+th small{font-size:11px;margin-left:5px;color:var(--blue)}
 td:first-child,th:first-child,table:not(#modelRows) :is(td,th):nth-child(2),#periods :is(td,th):nth-child(3){text-align:left}
 td:first-child,th:first-child{padding-left:var(--pad)}
 td:last-child,th:last-child{padding-right:var(--pad);font-weight:650}
-tbody tr:hover{background:#f7faff}
+tbody tr:hover{background:var(--hover)}
 tbody tr:last-child td,tfoot td{border:0}
-tfoot{font-weight:650;background:#f2f6fc}
+tfoot{font-weight:650;background:var(--total)}
 #modelRows td:first-child{font-weight:550}
 #calendar td small,#periods td small{display:block;margin-top:2px}
 .confidence{display:block;margin:2px 0 0 auto;padding:0;white-space:normal;color:var(--muted);font-size:11px}
-.confidence.low{color:#925510}.confidence.high{color:#10765e}
+.confidence.low{color:var(--amber)}.confidence.high{color:var(--green)}
 #evidence{color:var(--ink);font-weight:600}
 #periods .range{font-weight:600}
-#calendar td:nth-last-child(-n+2),#periods td:nth-last-child(-n+2){color:#244dac;font-weight:600}
+#calendar td:nth-last-child(-n+2),#periods td:nth-last-child(-n+2){color:var(--estimate);font-weight:600}
 .missing{color:var(--muted);font-weight:400}
 #pages{justify-content:flex-end;padding:10px var(--pad);gap:8px;border-top:1px solid var(--line)}
 #pages small{margin-right:4px}
-dialog{width:min(490px,92vw);max-height:85vh;border:none;border-radius:16px;padding:0 var(--pad) 10px;color:var(--ink);box-shadow:0 14px 60px #1a294a30}
-dialog::backdrop{background:#12213c55}
-dialog>.pair{padding:16px 0;position:sticky;top:0;background:white}
+dialog{background:var(--surface);width:min(490px,92vw);max-height:85vh;border:none;border-radius:16px;padding:0 var(--pad) 10px;color:var(--ink);box-shadow:0 14px 60px #1a294a30}
+dialog::backdrop{background:var(--backdrop)}
+dialog>.pair{padding:16px 0;position:sticky;top:0;background:var(--surface)}
 details{border-top:1px solid var(--line);padding:12px 0}
 summary{cursor:pointer;font-weight:600}summary::marker{color:var(--blue)}
-details p{margin:8px 0 0;line-height:1.7;font-size:13px;color:#4b5c76;overflow-wrap:anywhere}
+details p{margin:8px 0 0;line-height:1.7;font-size:13px;color:var(--secondary);overflow-wrap:anywhere}
 @media(max-width:980px){
  .grid{grid-template-columns:minmax(0,1fr)}
  #limits{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));column-gap:24px;max-height:none}
@@ -122,6 +153,11 @@ details p{margin:8px 0 0;line-height:1.7;font-size:13px;color:#4b5c76;overflow-w
  #pages{justify-content:space-between;gap:4px}
  #pages button{padding:6px 9px}
 }
+@media(max-width:480px){
+ header{height:auto;flex-wrap:wrap;padding:10px 0;gap:8px}
+ #updated{width:100%;justify-content:space-between}
+ #stamp{top:16px}
+}
 @media(max-width:980px){
  table,tbody,tfoot{display:block}
  thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
@@ -132,7 +168,7 @@ details p{margin:8px 0 0;line-height:1.7;font-size:13px;color:#4b5c76;overflow-w
  table tr td:only-child{grid-column:1/-1;color:var(--muted)}
  #periods tr,#calendar tr{grid-template-columns:repeat(4,minmax(0,1fr))}
  #periods tr td:first-child,#calendar tr td:first-child{grid-column:1/4;font-weight:600;font-size:13px}
- #periods tr td:nth-child(2),#calendar tr td:nth-child(2){text-align:right;color:#526687}
+ #periods tr td:nth-child(2),#calendar tr td:nth-child(2){text-align:right;color:var(--secondary)}
  #periods tr td:first-child small,#calendar tr td:first-child small{display:inline;margin-left:8px}
  #periods tr td:nth-child(3){grid-column:1/-1}
  #periods .range{font-size:12px}
@@ -150,7 +186,9 @@ details p{margin:8px 0 0;line-height:1.7;font-size:13px;color:#4b5c76;overflow-w
 <main>
 <header>
 <div class="brand"><span class="logo"><i></i><i></i><i></i></span><span translate="no">Token Meter</span></div>
-<div id="updated"><small id="stamp"></small><button class="link" data-help="usage">Help</button><button class="link" id="language" translate="no"></button><button id="reload">Refresh</button></div>
+<div id="updated"><small id="stamp"></small>
+<label class="theme"><select id="theme" aria-label="Theme"><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label>
+<button class="link" data-help="usage">Help</button><button class="link" id="language" translate="no"></button><button id="reload">Refresh</button></div>
 </header>
 <div class="tools"><h1 id="heading">Usage on this computer</h1><div class="filters">
 <select id="month" aria-label="Month"></select><select id="who" aria-label="Tool or account"></select><select id="model" aria-label="Model"></select>
@@ -220,6 +258,10 @@ const $=id=>document.getElementById(id), accounts=data.accounts, month=$('month'
 const ZH={
  "About these numbers":"统计说明",
  "Help":"统计说明",
+ "Theme":"外观主题",
+ "System":"跟随系统",
+ "Light":"浅色模式",
+ "Dark":"深色模式",
  "Refresh":"刷新",
  "Usage on this computer":"本机用量",
  "Monthly tokens":"月度 Token",
@@ -352,7 +394,7 @@ while(walker.nextNode()){
 }
 const staticLabels=[...document.querySelectorAll('main [aria-label]')].map(el=>[el,el.getAttribute('aria-label')])
 const clockMs=()=>data.demo?data.generated*1000:Date.now()
-const colors={Claude:'#e47e4e',Codex:'#4168d9',agy:'#0e9a80'}
+const colors={Claude:'var(--claude)',Codex:'var(--codex)',agy:'var(--agy)'}
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
 const num=n=>n.toLocaleString('en-US'), sum=a=>a.reduce((x,y)=>x+y,0)
 const compact=new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:2}).format
@@ -388,6 +430,12 @@ function translate(){
  $('priceDate').textContent=data.prices||T('Unknown')
  $('archived').textContent=data.archivedBefore?T('Usage before {0} UTC has been rolled up by day. It keeps the accounts, costs and limits recorded at that time. ',data.archivedBefore):''
  filters()
+}
+$('theme').value=theme
+$('theme').onchange=()=>{
+ theme=$('theme').value
+ applyTheme()
+ try{localStorage.setItem('token-meter-theme',theme)}catch{}
 }
 $('language').onclick=()=>{
  lang=lang==='zh'?'en':'zh'
@@ -574,7 +622,7 @@ function plot(){
  let html=''
  for(let j=0;j<=4;j++){
   const y=bottom-height*j/4
-  html+='<path d="M'+left+' '+y+'H'+w+'" stroke="#e8edf4"/><text x="0" y="'+(y+4)+'">'+compact(Math.round(max*j/4))+'</text>'
+  html+='<path d="M'+left+' '+y+'H'+w+'" stroke="var(--line)"/><text x="0" y="'+(y+4)+'">'+compact(Math.round(max*j/4))+'</text>'
  }
  daily.forEach((d,i)=>{
   let y=bottom,x=left+i*step
