@@ -32,7 +32,7 @@ Token Meter 可以在你自己的任何目录里运行。想在任意位置使�
 
 ```sh
 mkdir -p ~/.local/share/token-meter ~/.local/bin
-tar -xzf token-meter-0.1.0-linux-x86_64.tar.gz -C ~/.local/share/token-meter --strip-components=1
+tar -xzf token-meter-0.1.1-linux-x86_64.tar.gz -C ~/.local/share/token-meter --strip-components=1
 ln -s ~/.local/share/token-meter/token-meter ~/.local/bin/token-meter
 ```
 

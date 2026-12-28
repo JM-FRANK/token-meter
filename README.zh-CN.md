@@ -22,10 +22,10 @@
 
 需要 x86-64 Linux 或 WSL2，glibc 2.39 或更高版本（例如 Ubuntu 24.04），以及 Python 3.11 或更高版本。不用安装任何 Python 包。
 
-从 Releases 页面下载 `token-meter-0.1.0-linux-x86_64.tar.gz`，然后运行：
+从 Releases 页面下载 `token-meter-0.1.1-linux-x86_64.tar.gz`，然后运行：
 
 ```sh
-tar -xzf token-meter-0.1.0-linux-x86_64.tar.gz
+tar -xzf token-meter-0.1.1-linux-x86_64.tar.gz
 cd token-meter-linux-x86_64
 ./token-meter
 ```

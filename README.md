@@ -22,10 +22,10 @@ The dashboard is available in English and Chinese. It follows your browser's lan
 
 You'll need x86-64 Linux or WSL2 with glibc 2.39 or newer (Ubuntu 24.04, for example) and Python 3.11 or newer. There are no Python packages to install.
 
-Download `token-meter-0.1.0-linux-x86_64.tar.gz` from the Releases page, then run:
+Download `token-meter-0.1.1-linux-x86_64.tar.gz` from the Releases page, then run:
 
 ```sh
-tar -xzf token-meter-0.1.0-linux-x86_64.tar.gz
+tar -xzf token-meter-0.1.1-linux-x86_64.tar.gz
 cd token-meter-linux-x86_64
 ./token-meter
 ```
