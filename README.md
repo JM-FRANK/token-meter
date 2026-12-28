@@ -10,22 +10,22 @@ If you switch between coding agents, or between accounts, it's hard to say how m
 
 With it you can:
 
-- compare usage by day, month, account and model
+- compare usage across accounts and models for any date range
 - see how much of your input came from cache
 - find out what the same usage would have cost at public API prices
 - check your latest recorded subscription limits and when they reset
 - keep your history even after the original logs are deleted
 
-The dashboard is available in English and Chinese. It follows your browser's language, and you can switch at the top right.
+The dashboard is available in English and Chinese. Use the controls at the top to change the language or choose a light, dark or system theme.
 
 ## Get started
 
 You'll need x86-64 Linux or WSL2 with glibc 2.39 or newer (Ubuntu 24.04, for example) and Python 3.11 or newer. There are no Python packages to install.
 
-Download `token-meter-0.1.1-linux-x86_64.tar.gz` from the Releases page, then run:
+Download `token-meter-0.1.2-linux-x86_64.tar.gz` from the Releases page, then run:
 
 ```sh
-tar -xzf token-meter-0.1.1-linux-x86_64.tar.gz
+tar -xzf token-meter-0.1.2-linux-x86_64.tar.gz
 cd token-meter-linux-x86_64
 ./token-meter
 ```
@@ -63,7 +63,7 @@ The dashboard is only reachable from your own computer, but it has no password, 
 - **Tokens** are counted from your local logs. If we can't tell which account a request belongs to, it's listed as unassigned and still included in the total.
 - **API cost** is a comparison, not a bill. It shows what your usage would cost at public API prices.
 - **Subscription limits** come from the providers and may include usage on your other devices.
-- **This computer's share** of a limit is an estimate. When there isn't enough data, it says so.
+- **This computer's share** of a limit is an estimate. Click the confidence rating to see how much data supports it.
 
 Days and months follow UTC. [How everything is calculated](docs/usage.md)
 

@@ -17,7 +17,7 @@ You'll need x86-64 Linux or WSL2, glibc 2.39 or newer, libgcc_s, and Python 3.11
 | `./token-meter demo` | Creates `demo.html` with sample data |
 | `./token-meter --version` | Shows the version |
 
-The dashboard has a language switch at the top right. For the terminal, set `TOKEN_METER_LANG=en` or `TOKEN_METER_LANG=zh`.
+Use the controls at the top of the dashboard to change the language or theme. For the terminal, set `TOKEN_METER_LANG=en` or `TOKEN_METER_LANG=zh`.
 
 ## Settings and privacy
 
@@ -33,7 +33,7 @@ You can run Token Meter from any folder you own. To use the `token-meter` comman
 
 ```sh
 mkdir -p ~/.local/share/token-meter ~/.local/bin
-tar -xzf token-meter-0.1.1-linux-x86_64.tar.gz -C ~/.local/share/token-meter --strip-components=1
+tar -xzf token-meter-0.1.2-linux-x86_64.tar.gz -C ~/.local/share/token-meter --strip-components=1
 ln -s ~/.local/share/token-meter/token-meter ~/.local/bin/token-meter
 ```
 

@@ -16,7 +16,7 @@
 | `./token-meter statusline` | 接入 Claude 状态栏，加 `--remove` 移除 |
 | `./token-meter retention` | 只读预览下次归档范围 |
 
-面板右上角可以切换语言。终端语言可用 `TOKEN_METER_LANG=zh` 或 `TOKEN_METER_LANG=en` 指定。
+面板顶部可以切换语言和深浅色模式。终端语言可用 `TOKEN_METER_LANG=zh` 或 `TOKEN_METER_LANG=en` 指定。
 
 ## 配置与隐私
 
@@ -32,7 +32,7 @@ Token Meter 可以在你自己的任何目录里运行。想在任意位置使�
 
 ```sh
 mkdir -p ~/.local/share/token-meter ~/.local/bin
-tar -xzf token-meter-0.1.1-linux-x86_64.tar.gz -C ~/.local/share/token-meter --strip-components=1
+tar -xzf token-meter-0.1.2-linux-x86_64.tar.gz -C ~/.local/share/token-meter --strip-components=1
 ln -s ~/.local/share/token-meter/token-meter ~/.local/bin/token-meter
 ```
 
