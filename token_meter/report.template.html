@@ -77,6 +77,9 @@ tbody tr:last-child td,tfoot td{border:0}
 tfoot{font-weight:650;background:#f2f6fc}
 #modelRows td:first-child{font-weight:550}
 #calendar td small,#periods td small{display:block;margin-top:2px}
+.confidence{display:block;margin:2px 0 0 auto;padding:0;white-space:normal;color:var(--muted);font-size:11px}
+.confidence.low{color:#925510}.confidence.high{color:#10765e}
+#evidence{color:var(--ink);font-weight:600}
 #periods .range{font-weight:600}
 #calendar td:nth-last-child(-n+2),#periods td:nth-last-child(-n+2){color:#244dac;font-weight:600}
 .missing{color:var(--muted);font-weight:400}
@@ -141,6 +144,7 @@ details p{margin:8px 0 0;line-height:1.7;font-size:13px;color:#4b5c76;overflow-w
  #accountRows td:nth-last-child(2),#modelRows td:nth-last-child(2){grid-column:span 2}
  #accountRows td:last-child:not(:only-child),#modelRows td:last-child:not(:only-child){text-align:right!important}
  #periods tr td[data-label],#calendar tr td[data-label]{align-self:start}
+ .confidence{margin-left:0;text-align:left}
 }
 </style>
 <main>
@@ -192,11 +196,15 @@ details p{margin:8px 0 0;line-height:1.7;font-size:13px;color:#4b5c76;overflow-w
 <p>Each request is converted to US dollars using standard text API prices as of <span id="priceDate"></span>. Prices follow the input length tier. If a cache write doesn't say how long it lasts, the short-term price is used.</p>
 <p id="coverage"></p><p>"Tokens with a price" is the share of tokens this cost covers. The cost is for comparison only and isn't your subscription bill.</p></details>
 <details id="estimate"><summary>Limit windows and this computer's share</summary>
+<p id="evidence" hidden></p>
+<p>Both shares use the same confidence rating. It describes sample quality and cannot predict the probability of a correct estimate. Coverage is the fraction of local tokens in usable samples. Spread is the difference between the 75th and 25th percentiles of the rates divided by their median.</p>
+<p>High confidence needs at least 10 samples, coverage of 80% or more and spread of 25% or less. Medium needs at least 5 samples, 50% coverage and at most 50% spread. Other estimates have low confidence.</p>
 <p>Provider readings cover all your devices. This computer's share is worked out per account, so the model filter doesn't change it. Say the limit is 100, the account has used 50 and this computer used 30. That is 30% of the limit and 60% of what's been used.</p>
 <p>A window's start is worked out from its reset time and length. If it was reset early, the first reading of the new window marks the change. Windows that cross into another month are shown in full, and tokens are counted up to the last reading.</p>
 <p>An estimate needs at least 3 usable stretches of continuous activity in the same window. It uses the 25th percentile of limit used per token and starts over after each reset. Using other devices at the same time can skew it.</p>
 <p>If there isn't enough data, the share is shown as unknown. If the estimate is higher than the provider's own reading, it's marked as a conflict.</p></details>
 <details id="monthly"><summary>Months and resets</summary>
+<p>Monthly confidence is the lowest rating among windows contributing local tokens. If any of those windows lacks a rating, the month has no rating.</p>
 <p>Usage is split by UTC month. Each reset we see adds one more full limit to the month. The 5-hour and weekly limits are separate, so don't add the two rows together.</p>
 <p>This computer's share of the limit is based on all the limits added up for the month. If the account's usage can't be split by month, that share is shown as unknown.</p></details>
 <details id="sources"><summary>Where the data comes from</summary>
@@ -262,11 +270,18 @@ const ZH={
  ". Prices follow the input length tier. If a cache write doesn't say how long it lasts, the short-term price is used.":"的标准文本 API 单价逐请求换算美元，按输入长度分档，未注明缓存写入时长时按短时计价。",
  "\"Tokens with a price\" is the share of tokens this cost covers. The cost is for comparison only and isn't your subscription bill.":"覆盖率是已定价 Token 的占比。等效成本仅供参考，不代表订阅账单。",
  "Limit windows and this computer's share":"额度窗口与本机占比",
+ "High confidence":"可信度高",
+ "Medium confidence":"可信度中等",
+ "Low confidence":"可信度低",
+ "{0} · {1} samples · {2} coverage · {3} spread":"{0} · {1} 段样本 · 覆盖率 {2} · 波动 {3}",
+ "Both shares use the same confidence rating. It describes sample quality and cannot predict the probability of a correct estimate. Coverage is the fraction of local tokens in usable samples. Spread is the difference between the 75th and 25th percentiles of the rates divided by their median.":"两项本机占比共用一个可信度等级。等级反映样本质量，无法据此推算准确概率。覆盖率是有效样本占本机 Token 的比例。波动用换算率的第 75 与第 25 百分位之差除以中位数计算。",
+ "High confidence needs at least 10 samples, coverage of 80% or more and spread of 25% or less. Medium needs at least 5 samples, 50% coverage and at most 50% spread. Other estimates have low confidence.":"高可信度要求至少 10 段样本、覆盖率不低于 80%、波动不超过 25%。中等要求至少 5 段样本、覆盖率不低于 50%、波动不超过 50%。其余可用估算为低可信度。",
  "Provider readings cover all your devices. This computer's share is worked out per account, so the model filter doesn't change it. Say the limit is 100, the account has used 50 and this computer used 30. That is 30% of the limit and 60% of what's been used.":"官方读数包含所有设备。本机占比按账号计算，不受模型筛选影响。假设总额度 100，账号已用 50，本机用了 30，本机占总额度 30%，占账号已用 60%。",
  "A window's start is worked out from its reset time and length. If it was reset early, the first reading of the new window marks the change. Windows that cross into another month are shown in full, and tokens are counted up to the last reading.":"窗口起点按重置时间和周期时长推算。提前切换时以新窗口首次读数为界。窗口明细包含跨月部分，本机用量只计至最后读数。",
  "An estimate needs at least 3 usable stretches of continuous activity in the same window. It uses the 25th percentile of limit used per token and starts over after each reset. Using other devices at the same time can skew it.":"至少需要同一窗口内 3 段有效的连续活动样本。按每 Token 额度增量的第 25 百分位估算，每次重置后重新计算。其他设备同时使用可能影响结果。",
  "If there isn't enough data, the share is shown as unknown. If the estimate is higher than the provider's own reading, it's marked as a conflict.":"样本不足或缺少分母时显示未知。估算超过官方已用量时提示冲突。",
  "Months and resets":"自然月与重置次数",
+ "Monthly confidence is the lowest rating among windows contributing local tokens. If any of those windows lacks a rating, the month has no rating.":"月度可信度取当月有本机用量的窗口中的最低等级。只要其中一个窗口缺少评级，当月就不评级。",
  "Usage is split by UTC month. Each reset we see adds one more full limit to the month. The 5-hour and weekly limits are separate, so don't add the two rows together.":"按 UTC 月份拆分跨月用量。每观测到一次重置，计入一份对应周期的额度。5 小时与每周额度分别计算，两行不可相加。",
  "This computer's share of the limit is based on all the limits added up for the month. If the account's usage can't be split by month, that share is shown as unknown.":"本机占总额度按当月累计额度计算。账号已用部分无法按月拆分时，相应占比显示未知。",
  "Where the data comes from":"来源与账号归属",
@@ -379,14 +394,16 @@ $('language').onclick=()=>{
  try{localStorage.setItem('token-meter-lang',lang)}catch{}
  translate();render()
 }
-for(const button of document.querySelectorAll('[data-help]')){
- button.onclick=()=>{
-  const guide=$('guide')
-  for(const group of guide.querySelectorAll('details'))group.open=group.id===button.dataset.help
-  guide.showModal()
-  guide.scrollTop=0
- }
-}
+document.addEventListener('click',event=>{
+ const button=event.target.closest('[data-help]')
+ if(!button)return
+ const guide=$('guide')
+ $('evidence').textContent=button.dataset.evidence||''
+ $('evidence').hidden=!button.dataset.evidence
+ for(const group of guide.querySelectorAll('details'))group.open=group.id===button.dataset.help
+ guide.showModal()
+ guide.scrollTop=0
+})
 $('guide').addEventListener('click',event=>{
  const dialog=event.currentTarget,rect=dialog.getBoundingClientRect()
  if(event.target===dialog && (event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom))dialog.close()
@@ -454,7 +471,16 @@ function references(){
  const [y,m]=month.value.split('-').map(Number), from=Date.UTC(y,m-1,1)/1000, until=Date.UTC(y,m,1)/1000
  $('calendarMonth').textContent=T('{0} summary',monthName(month.value))
  const amount=v=>v.tokens!=null?'<td title="'+num(v.tokens)+'">'+detailCount(v.tokens)+'</td>':'<td class="missing">'+T('Unknown')+'</td>'
- const ratios=v=>v.status==='conflict'?'<td colspan="2"><span class="warn">'+T('Conflicting data, not available')+'</span></td>':'<td>'+pct(v.total)+'</td><td>'+pct(v.consumed)+'</td>'
+ const ratios=v=>{
+  if(v.status==='conflict')return '<td colspan="2"><span class="warn">'+T('Conflicting data, not available')+'</span></td>'
+  let grade=''
+  if(v.confidence){
+   const label=T({high:'High confidence',medium:'Medium confidence',low:'Low confidence'}[v.confidence])
+   const evidence=v.sampleCoverage==null?'':T('{0} · {1} samples · {2} coverage · {3} spread',label,v.intervals,pct(100*v.sampleCoverage),pct(100*v.rateSpread))
+   grade='<button class="link confidence '+esc(v.confidence)+'" data-help="'+(evidence?'estimate':'monthly')+'" data-evidence="'+esc(evidence)+'">'+label+'</button>'
+  }
+  return '<td>'+pct(v.total)+(v.total!=null?grade:'')+'</td><td>'+pct(v.consumed)+(v.total==null?grade:'')+'</td>'
+ }
  accounts.forEach((a,i)=>{
   if(!selected(i)||a.unknown)return
   for(const [period,ref] of Object.entries(a.refs||{})){

@@ -86,6 +86,50 @@ class WindowTests(unittest.TestCase):
         self.assertAlmostEqual(r['consumed'],12.5)
         r=sub.summarize(points,local+[(41,100000)],90)['current']
         self.assertEqual(r['status'],'conflict')
+        self.assertNotIn('confidence',r)
+
+    def test_confidence_needs_enough_stable_representative_samples(self):
+        def window(sizes, extra=0):
+            points = [(n*10, 30+n, 1000, 'a') for n in range(len(sizes)+2)]
+            local = [(n*10, size) for n, size in enumerate(sizes, 2)]
+            if extra:
+                local.append((10, extra))  # First rise is outside the fitted intervals.
+            return sub.summarize(points, local, 500, '5 小时')['current']
+
+        stable = window([100]*10, 250)
+        self.assertEqual(stable['confidence'], 'high')
+        self.assertEqual(stable['sampleCoverage'], .8)
+        self.assertEqual(stable['rateSpread'], 0)
+        self.assertAlmostEqual(stable['total'], 12.5)
+        self.assertEqual(window([100]*5, 500)['confidence'], 'medium')
+        self.assertEqual(window([100]*10, 1001)['confidence'], 'low')
+        self.assertEqual(window([100]*3)['confidence'], 'low')
+        self.assertNotIn('confidence', window([100, 0, 100]))
+        volatile = window([100, 400]*5)
+        self.assertAlmostEqual(volatile['rateSpread'], 1.2)
+        self.assertEqual(volatile['confidence'], 'low')
+
+    def test_confidence_across_archive_boundary(self):
+        points = [(n*10, n, 1000, 'a') for n in range(7)]
+        local = [(n*10, 100) for n in range(1,7)]
+        saved = sub.summarize(points, local, 2000, '5 小时', freeze_before=900)
+        self.assertEqual(saved['history'][0]['confidence'], 'medium')
+        tail = [(1000+n*10, n, 19000, 'a') for n in range(12)]
+        events = [(ts, 100) for ts, n, *_ in tail if n]
+        def resume():
+            return sub.summarize(tail, events, 2000, '5 小时', archived=saved,
+                                 historical={'1970-01':600})
+        report = resume()
+        self.assertEqual(report['current']['confidence'], 'high')
+        monthly = report['monthly']['1970-01']
+        self.assertEqual(monthly['confidence'], 'medium')
+        # Archives created before ratings were introduced retain their estimates.
+        del saved['months']['1970-01']['confidence']
+        for key in ('confidence', 'sampleCoverage', 'rateSpread'):
+            del saved['history'][0][key]
+        legacy = resume()['monthly']['1970-01']
+        self.assertEqual(legacy['total'], monthly['total'])
+        self.assertNotIn('confidence', legacy)
 
     def test_month_boundary_and_jitter(self):
         t=epoch('2026-12-01T00:00:00Z')
@@ -93,6 +137,7 @@ class WindowTests(unittest.TestCase):
         local=[(t-50+n*10,100) for n in range(1,9)]
         r=sub.summarize(points,local,t+90)
         self.assertEqual(r['monthly']['2026-12']['resets'],0)
+        self.assertNotIn('confidence',r['monthly']['2026-12'])
         self.assertEqual(r['current']['total'],8)
         points += [(t+100+n*10,n,t+2000,'a') for n in range(6)]
         local += [(t+100+n*10,100) for n in range(1,6)]
@@ -101,6 +146,7 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(dec['resets'],1)
         self.assertAlmostEqual(dec['total'],9)
         self.assertIsNone(dec['consumed'])
+        self.assertEqual(dec['confidence'],'low')
         self.assertEqual(r['current']['total'],5)
         self.assertEqual(len(r['history']),2)
         self.assertEqual(r['history'][0]['observed'], t+30)

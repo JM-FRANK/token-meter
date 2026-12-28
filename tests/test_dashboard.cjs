@@ -43,6 +43,21 @@ async function run(locale) {
       else await page.click('#guide button')
       assert(!await page.locator('#guide').isVisible())
     }
+    if(await page.evaluate(()=>data.demo)){
+      const grade = page.locator('#references .confidence').first()
+      assert.match(await grade.textContent(),zh ? /可信度/ : /confidence/)
+      await grade.click()
+      const evidence = page.locator('#estimate[open] #evidence')
+      assert(await evidence.isVisible())
+      assert.match(await evidence.textContent(),zh ? /段样本.*覆盖率.*%.*波动.*%/ : /samples.*% coverage.*% spread/)
+      await page.keyboard.press('Escape')
+      await page.locator('#monthTotals .confidence').first().click()
+      assert(await page.locator('#monthly[open]').isVisible())
+      await page.keyboard.press('Escape')
+      await page.click('#monthRefs>.pair [data-help="estimate"]')
+      assert(!await evidence.isVisible())
+      await page.keyboard.press('Escape')
+    }
     if(await page.locator('#showModels').isVisible()){
       assert.equal((await read()).models,5)
       await page.click('#showModels')

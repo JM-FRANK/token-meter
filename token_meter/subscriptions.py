@@ -5,6 +5,15 @@ from datetime import datetime, UTC
 from statistics import quantiles
 
 
+def confidence(intervals, coverage, spread):
+    """Grade the evidence for the conversion rate, not the probability of accuracy."""
+    if intervals >= 10 and coverage >= .8 and spread <= .25:
+        return 'high'
+    if intervals >= 5 and coverage >= .5 and spread <= .5:
+        return 'medium'
+    return 'low'
+
+
 def month(ts):
     return datetime.fromtimestamp(ts, UTC).strftime('%Y-%m')
 
@@ -50,8 +59,9 @@ def rate(points, times, sums):
     A scale learned in one window is never reused for another.
     """
     if len({p[3] for p in points if p[3]}) > 1:
-        return None, 0
+        return None, 0, 0, None
     rates = []
+    sampled = 0
     anchor = None
     prev = points[0]
     for p in points[1:]:
@@ -60,13 +70,17 @@ def rate(points, times, sums):
             if anchor and 0 < used-anchor[1] <= 2 and ts-anchor[0] <= 900:
                 left, right = bisect_right(times, anchor[0]), bisect_right(times, ts)
                 stamps = [anchor[0], *times[left:right], ts]
-                if (right > left and max(b-a for a, b in zip(stamps, stamps[1:])) <= 120
+                tokens = sums[right]-sums[left]
+                if (tokens > 0 and max(b-a for a, b in zip(stamps, stamps[1:])) <= 120
                         and ts - stamps[-2] <= 12):
-                    rates.append((used-anchor[1])/(sums[right]-sums[left]))
+                    rates.append((used-anchor[1])/tokens)
+                    sampled += tokens
             anchor = p
         prev = p
-    scale = quantiles(rates, n=4, method='inclusive')[0] if len(rates) >= 3 else None
-    return scale, len(rates)
+    if len(rates) < 3:
+        return None, len(rates), sampled, None
+    lower, median, upper = quantiles(rates, n=4, method='inclusive')
+    return lower, len(rates), sampled, (upper-lower)/median
 
 
 def _bucket():
@@ -120,14 +134,19 @@ def summarize(samples, local_events, now, period="", *, archived=None, historica
             months[month(reset_at)]['resets'] += 1
             if first < prev_end:
                 history[-1]['early'] = first
-        scale, intervals = rate(points, times, sums)
+        scale, intervals, sampled, spread = rate(points, times, sums)
         left = bisect_left(times, boundary)
         right = bisect_right(times, last)
-        amount = (sums[right]-sums[left])*scale if scale is not None and right>left else None
+        tokens = sums[right]-sums[left] if right>left else None
+        amount = tokens*scale if scale is not None and tokens else None
         latest = ratios(amount, used, 100)
         latest.update(observed=last, reset=reset, since=boundary, used=used,
                       inferred=bool(duration), intervals=intervals, readings=len(points),
-                      tokens=sums[right]-sums[left] if right>left else None)
+                      tokens=tokens)
+        if latest['status'] == 'estimate':
+            coverage = sampled/tokens
+            latest.update(confidence=confidence(intervals, coverage, spread),
+                          sampleCoverage=coverage, rateSpread=spread)
         history.append(latest)
         buckets = defaultdict(int)
         for ts, tokens in events[left:right]:
@@ -153,11 +172,19 @@ def summarize(samples, local_events, now, period="", *, archived=None, historica
         if not prev_end and left < right and times[left] < first:
             months[month(times[left])]['missing'] = True
         for key, tokens in buckets.items():
-            months[key]['covered'] += tokens
+            row = months[key]
+            # Keep the weakest contributing window. An old archive with
+            # ungraded usage cannot acquire a grade from a later window.
+            if tokens:
+                grade = latest.get('confidence')
+                if row['covered']:
+                    grade = min(row.get('confidence'), grade, key=(None, 'low', 'medium', 'high').index)
+                row['confidence'] = grade
+            row['covered'] += tokens
             if scale is None:
-                months[key]['missing'] = True
+                row['missing'] = True
             else:
-                months[key]['local'] += tokens*scale
+                row['local'] += tokens*scale
         prev_end = reset
     if freeze_before is not None:
         return dict(history=history, months=dict(months))
@@ -174,6 +201,8 @@ def summarize(samples, local_events, now, period="", *, archived=None, historica
         local = row['local'] if row['local'] and not row['missing'] else None
         measured = None if row['incomplete'] else row['used']
         val = ratios(local, measured, row['resets']*100)
+        if row.get('confidence') and (val.get('total') is not None or val.get('consumed') is not None):
+            val['confidence'] = row['confidence']
         val.update(resets=row['resets'], tokens=month_tokens[key] or None)
         monthly[key] = val
     if not history or (samples and (latest['observed'], latest['used'], latest['reset']) != tuple(samples[-1][:3])):

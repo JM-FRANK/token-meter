@@ -74,6 +74,18 @@ The estimate compares local tokens with the change between two provider readings
 
 With at least three such stretches, Token Meter takes the 25th percentile of limit used per token. It starts over in every window. Other devices, a mix of models, rounded readings and account switches can all skew the result. If the estimate is higher than the account's own usage, you'll see a conflict instead of a percentage. The masked JSON keeps both values as `raw` and `official` under `refs`.
 
+### Estimate confidence
+
+Both shares use the same rating. Click a window's rating to see the sample count, coverage and spread. Coverage is the fraction of local tokens through the last reading that fall in usable stretches. Spread is the difference between the 75th and 25th percentiles of the per-token rates, divided by their median. These rules describe sample quality and cannot predict the probability that an estimate is correct.
+
+| Rating | Usable stretches | Coverage | Spread |
+| --- | --- | --- | --- |
+| High | At least 10 | ≥ 80% | ≤ 25% |
+| Medium | At least 5 | ≥ 50% | ≤ 50% |
+| Low | All other usable estimates | | |
+
+The highest rating meeting all three conditions applies. Missing shares, conflicts and older archives without sampling details receive no rating. Monthly confidence takes the lowest rating among windows contributing local tokens. If any contributing window lacks a rating, the month has no rating. In the JSON report, `refs` uses `confidence` for the rating. Each rated window stores `sampleCoverage` and `rateSpread` as ratios, so 0.8 means 80%.
+
 ### Windows and months
 
 The limit windows table lists the most recent readings first. A window's start is its reset time minus its length. If it was reset early, the first reading of the new window marks the change. A window that crosses into another month appears in both, and its tokens are counted up to the last reading.
