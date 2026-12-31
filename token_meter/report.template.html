@@ -249,6 +249,7 @@ details p{margin:8px 0 0;line-height:1.7;font-size:13px;color:var(--secondary);o
 <p id="evidence" hidden></p>
 <p>Both shares use the same confidence rating. It describes sample quality and cannot predict the probability of a correct estimate. Coverage is the fraction of local tokens in usable samples. Spread is the difference between the 75th and 25th percentiles of the rates divided by their median.</p>
 <p>For whole-number readings, consecutive samples are grouped up to 4 percentage points and weighted by their increase. High confidence needs 10 points, at least 80% coverage and at most 25% spread. Medium needs 5 points, 50% coverage and at most 50% spread. For fractional readings, count samples instead of points.</p>
+<p>When past data is stable, we use each model's cost at API prices to predict the increase in the sampled readings. An error above 25% caps confidence at medium. Above 50% it drops to low. This check leaves both shares unchanged.</p>
 <p>Provider readings cover all your devices. This computer's share is worked out per account, so the model filter doesn't change it. Say the limit is 100, the account has used 50 and this computer used 30. That is 30% of the limit and 60% of what's been used.</p>
 <p>A window's start is worked out from its reset time and length. If it was reset early, the first reading of the new window marks the change. Windows that cross into another month are shown in full, and tokens are counted up to the last reading.</p>
 <p>An estimate needs at least 3 usable stretches of continuous activity in the same window. It uses the 25th percentile of limit used per token and starts over after each reset. Using other devices at the same time can skew it.</p>
@@ -344,6 +345,10 @@ const ZH={
  "Medium confidence":"可信度中等",
  "Low confidence":"可信度低",
  "{0} · {1} samples · {2} coverage · {3} spread":"{0} · {1} 段样本 · 覆盖率 {2} · 波动 {3}",
+ " · {0} prior windows · predicted rise {1} points · observed {2} points · {3} error":" · 参考 {0} 个历史窗口 · 预计上涨 {1} 个百分点 · 实际上涨 {2} 个百分点 · 偏差 {3}",
+ " · {0} before the check":" · 校验前为{0}",
+ " · No historical check":" · 未进行历史校验",
+ "When past data is stable, we use each model's cost at API prices to predict the increase in the sampled readings. An error above 25% caps confidence at medium. Above 50% it drops to low. This check leaves both shares unchanged.":"历史换算率稳定时，按各模型的等效 API 成本预测有效样本内的额度增量。偏差超过 25% 时可信度最高为中等，超过 50% 时降为低。两项本机占比保持不变。",
  "Both shares use the same confidence rating. It describes sample quality and cannot predict the probability of a correct estimate. Coverage is the fraction of local tokens in usable samples. Spread is the difference between the 75th and 25th percentiles of the rates divided by their median.":"两项本机占比共用一个可信度等级。等级反映样本质量，无法据此推算准确概率。覆盖率是有效样本占本机 Token 的比例。波动用换算率的第 75 与第 25 百分位之差除以中位数计算。",
  "For whole-number readings, consecutive samples are grouped up to 4 percentage points and weighted by their increase. High confidence needs 10 points, at least 80% coverage and at most 25% spread. Medium needs 5 points, 50% coverage and at most 50% spread. For fractional readings, count samples instead of points.":"整数读数按连续区间合并，每组最多 4 个百分点，按增量加权。高可信度要求累计至少 10 个百分点、覆盖率 ≥ 80%、波动 ≤ 25%。中等要求至少 5 个百分点、覆盖率 ≥ 50%、波动 ≤ 50%。含小数的读数按样本段数判断，门槛分别为 10 段和 5 段。",
  "Provider readings cover all your devices. This computer's share is worked out per account, so the model filter doesn't change it. Say the limit is 100, the account has used 50 and this computer used 30. That is 30% of the limit and 60% of what's been used.":"官方读数包含所有设备。本机占比按账号计算，不受模型筛选影响。假设总额度 100，账号已用 50，本机用了 30，本机占总额度 30%，占账号已用 60%。",
@@ -585,8 +590,17 @@ function references(){
   if(v.status==='conflict')return '<td colspan="2"><span class="warn">'+T('Conflicting data, not available')+'</span></td>'
   let grade=''
   if(v.confidence){
-   const label=T({high:'High confidence',medium:'Medium confidence',low:'Low confidence'}[v.confidence])
-   const evidence=v.sampleCoverage==null?'':T('{0} · {1} samples · {2} coverage · {3} spread',label,v.intervals,pct(100*v.sampleCoverage),pct(100*v.rateSpread))+(v.samplePoints?T(' · {0} groups · {1} percentage points',v.sampleGroups,v.samplePoints):'')
+   const rating=level=>T({high:'High confidence',medium:'Medium confidence',low:'Low confidence'}[level])
+   const label=rating(v.confidence)
+   let evidence=''
+   if(v.sampleCoverage!=null){
+    evidence=T('{0} · {1} samples · {2} coverage · {3} spread',label,v.intervals,pct(100*v.sampleCoverage),pct(100*v.rateSpread))
+    if(v.samplePoints)evidence+=T(' · {0} groups · {1} percentage points',v.sampleGroups,v.samplePoints)
+    if(v.historyWindows){
+     evidence+=T(' · {0} prior windows · predicted rise {1} points · observed {2} points · {3} error',v.historyWindows,v.predictedPoints.toFixed(2),v.observedPoints.toFixed(2),pct(100*v.historyError))
+     if(v.sampleConfidence!==v.confidence)evidence+=T(' · {0} before the check',rating(v.sampleConfidence))
+    }else evidence+=T(' · No historical check')
+   }
    grade='<button class="link confidence '+esc(v.confidence)+'" data-help="'+(evidence?'estimate':'monthly')+'" data-evidence="'+esc(evidence)+'">'+label+'</button>'
   }
   return '<td>'+pct(v.total)+(v.total!=null?grade:'')+'</td><td>'+pct(v.consumed)+(v.total==null?grade:'')+'</td>'

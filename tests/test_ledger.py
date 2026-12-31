@@ -65,6 +65,40 @@ class LedgerTests(unittest.TestCase):
         self.assertEqual(list(data['accounts'][0]['windows']), ['每周'])
         self.assertEqual(data['accounts'][0]['refs']['每周']['current']['status'],'unknown')
 
+    def test_model_history_checks_only_confidence(self):
+        # Equal token counts. A dollar of API-equivalent activity corresponds
+        # to different quota increases for the two models.
+        def add(window, model, counts):
+            start = 18000*window
+            for n in range(12):
+                ts = start + n*10
+                self.db.execute("INSERT INTO samples VALUES('Codex','a','5 小时',?,?,?,'plus')",
+                                (ts, 30+n, start+18000))
+                if n >= 2:
+                    self.db.execute("INSERT INTO events VALUES('Codex',?,'','','a',?,?,?,?,0,0,0)",
+                                    (str(ts), model, ts, *counts))
+
+        for i in range(3):
+            add(i, 'gpt-6.2-sol', (100, 0))
+            add(i+3, 'gpt-6.3-astra', (100, 0))
+        add(6, 'gpt-6.2-sol', (60, 40))
+        add(7, 'gpt-6.3-astra', (0, 100))
+        refs = self.generate()['accounts'][0]['refs']['5 小时']
+        self.assertTrue(all('historyError' not in r for r in refs['history'][:6]))
+        first, second = refs['history'][6:]
+        for row in (first, second):
+            self.assertEqual(row['sampleConfidence'], 'high')
+            self.assertEqual(row['historyWindows'], 3)
+            self.assertEqual(row['observedPoints'], 10)
+            self.assertAlmostEqual(row['total'], 10)
+            self.assertAlmostEqual(row['consumed'], 1000/41)
+        self.assertAlmostEqual(first['predictedPoints'], 6.2)
+        self.assertAlmostEqual(first['historyError'], .38)
+        self.assertEqual(first['confidence'], 'medium')
+        self.assertAlmostEqual(second['predictedPoints'], .5)
+        self.assertEqual(second['confidence'], 'low')
+        self.assertAlmostEqual(refs['monthly']['1970-01']['total'], 80/7)
+
 
 class WindowTests(unittest.TestCase):
     def test_two_purposes(self):
@@ -113,7 +147,7 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(volatile['confidence'], 'low')
 
     def test_group_weighting_and_continuity(self):
-        self.assertEqual(list(sub._merge([(1,100)]*5)),[(3,300),(2,200)])
+        self.assertEqual(list(sub._merge([(1,i,i+1) for i in range(5)])),[(3,0,3),(2,3,5)])
         points = [(n*10,10+n,2000,'a') for n in range(12)]
         # No tokens in the sixth interval. Neither neighboring run can bridge it.
         local = [(n*10,100 if n<7 else 200) for n in range(2,12) if n!=7]
@@ -143,6 +177,35 @@ class WindowTests(unittest.TestCase):
         self.assertEqual(sub._monthly_grade({'high':95,'medium':4,'low':1}),'high')
         self.assertEqual(sub._monthly_grade({'high':50,'low':50}),'low')
         self.assertEqual(sub._monthly_grade({'low':49,'medium':2,'high':49}),'medium')
+
+    def test_history_validation_and_mixed_groups(self):
+        previous = [{'a':[5,1,3], 'b':[5,2,3]} for _ in range(3)]
+        costs, training = sub._model_samples([(10,0,2)], [(10,20,'a',1),(11,40,'b',2)])
+        self.assertEqual(training, {})
+        self.assertEqual(sub._check_history(previous, costs, 10)['historyError'], 0)
+        self.assertFalse(sub._check_history(previous, {'a':1,'new':1}, 10))
+        self.assertFalse(sub._check_history(previous[:2], costs, 10))
+        previous[0]['a'][1] = 10
+        self.assertFalse(sub._check_history(previous, costs, 10))
+        self.assertEqual(sub._model_samples([(1,0,2)], [(1,10,'a',1),(2,10,'b',None)]), ({},{}))
+
+    def test_model_history_archive_resume_and_plan_change(self):
+        points = [(i*1000+n*10, n*.5, (i+1)*1000, 'a') for i in range(4) for n in range(12)]
+        events = [(ts,100,'model',2 if ts>=3000 else 1) for ts,n,*_ in points if n>=1]
+        full = sub.summarize(points,events,5000)
+        self.assertEqual(full['current']['confidence'],'low')
+        self.assertEqual(full['current']['historyError'],1)
+        self.assertEqual(full['current']['total'],5)
+        saved = sub.summarize(points,events,5000,freeze_before=3000)
+        def resume(tail):
+            return sub.summarize(tail,events[-10:],5000,archived=saved,historical={'1970-01':3000})
+        self.assertEqual(resume(points[-12:]),full)
+        self.assertEqual(resume(points[-12:]),full)
+        switched = resume([(ts,n,r,'b') for ts,n,r,_ in points[-12:]])['current']
+        self.assertEqual(switched['confidence'],'high')
+        self.assertNotIn('historyError',switched)
+        saved.pop('calibration')
+        self.assertEqual(resume(points[-12:])['current'],switched)
 
     def test_confidence_across_archive_boundary(self):
         points = [(n*10, n, 1000, 'a') for n in range(7)]

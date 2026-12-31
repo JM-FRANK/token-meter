@@ -90,9 +90,19 @@ Both shares use the same rating. Click a window's rating to see the sample count
 | Medium | At least 5 | ≥ 50% | ≤ 50% |
 | Low | All other usable estimates | | |
 
-The highest rating meeting all three conditions applies. Missing shares, conflicts and older archives without sampling details receive no rating. Monthly confidence uses the median rating weighted by the local quota estimated for that month in each window. Ties favor the lower rating. Unrated tokens appear as a share of local tokens and leave the month unrated. Frozen historical estimates are kept.
+The highest rating meeting all three conditions gives the initial rating. Missing shares, conflicts and older archives without sampling details receive no rating.
+
+Token Meter checks that rating against the last 12 closed windows for the same tool, account, plan and limit period. For each model it divides the sum of observed increases in single-model samples by their total cost at API prices. This gives an estimate in percentage points per dollar. API prices account for differences in input, cache and output costs. The provider's actual credit prices remain unknown.
+
+Each model needs at least five groups (stretches for fractional readings) across at least three prior windows. Token Meter holds out each window in turn and predicts its increase from the others. The median absolute relative error must be at most 25%. A missing or changed plan resets the history. If any model in the current samples lacks prices, enough history or a stable rate, the initial rating stands.
+
+For the current samples, Token Meter multiplies each model's API cost by its historical rate and adds the predictions. The absolute difference from the observed increase divided by that increase gives the relative error. Above 25% the rating is capped at medium and above 50% it is low. This check never raises a rating or changes either share.
+
+Monthly confidence uses the median rating weighted by the local quota estimated for that month in each window. Ties favor the lower rating. Unrated tokens appear as a share of local tokens and leave the month unrated. Frozen historical estimates are kept.
 
 In the JSON report, `refs` uses `confidence` for the rating and `intervals` for the original usable sample count. Integer windows include `sampleGroups` and `samplePoints` for the group count and total percentage points. Window `sampleCoverage` and `rateSpread` and monthly `unratedShare` use ratios, so 0.8 means 80%.
+
+Checked windows include the initial `sampleConfidence`, number of distinct prior windows (`historyWindows`), sampled increases in percentage points (`predictedPoints` and `observedPoints`) and relative error (`historyError`).
 
 ### Windows and months
 

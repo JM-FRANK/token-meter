@@ -88,16 +88,17 @@ def activity(db, settings, *, cutoff=None, horizon=None):
     for tool, root, sid, uid, model, ts, *fields in db.execute(sql, () if horizon is None else (horizon,)):
         account = overrides.get(sid) or dirs.get(root) or uid or owners.get((tool, sid), '')
         counts = fields[:4]
+        cost = pricing.equivalent(model, counts, fields[-1])
         if account:
+            event = (ts, sum(counts), model, cost)
             for scope in model_scopes(tool, model):
-                local[tool, account, scope].append((ts, sum(counts)))
+                local[tool, account, scope].append(event)
         if cutoff is not None and ts >= cutoff:
             continue
         day = datetime.fromtimestamp(ts, UTC).date().isoformat()
         row = totals[day, (tool, account), model or '未知模型']
         for i, n in enumerate(counts):
             row[i] += n
-        cost = pricing.equivalent(model, counts, fields[-1])
         if cost is None:
             row[5] += sum(counts)
         else:
