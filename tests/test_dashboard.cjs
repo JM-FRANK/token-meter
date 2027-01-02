@@ -130,6 +130,43 @@ async function run(locale) {
       await page.fill('#toDay','2026-10-01')
       await checkDates('2026-10-01','2026-10-01',1)
       assert.equal((await read()).actual,0)
+      // Typing goes through unfinished dates. Neither field may change until the edit ends.
+      const yearField = await page.evaluateHandle(() => {
+        const input=document.createElement('input')
+        input.type='date';input.value='2020-06-15'
+        return document.body.appendChild(input)
+      })
+      let yearAt=-1
+      for(let i=0;i<3&&yearAt<0;i++){
+        await yearField.evaluate(input=>{input.blur();input.value='2020-06-15'})
+        await yearField.focus()
+        for(let n=0;n<i;n++)await page.keyboard.press('ArrowRight')
+        await page.keyboard.press('ArrowUp')
+        if((await yearField.evaluate(input=>input.value)).startsWith('2021'))yearAt=i
+      }
+      await yearField.evaluate(input=>input.remove())
+      assert(yearAt>=0)
+      const typeYear = async (id,year) => {
+        await page.evaluate(()=>document.activeElement.blur())
+        await page.focus(id)
+        for(let n=0;n<yearAt;n++)await page.keyboard.press('ArrowRight')
+        await page.keyboard.type(year)
+      }
+      const dates = () => page.evaluate(()=>[fromDay.value,toDay.value,startDay,endDay])
+      await page.fill('#fromDay','2025-12-27')
+      await page.fill('#toDay','2026-12-24')
+      await typeYear('#fromDay','2026')
+      assert.deepEqual(await dates(),['2026-12-27','2026-12-24','2025-12-27','2026-12-24'])
+      await page.keyboard.press('Enter')
+      assert.deepEqual(await dates(),['2026-12-24','2026-12-24','2026-12-24','2026-12-24'])
+      await page.fill('#fromDay','2026-12-01')
+      await typeYear('#toDay','2025')
+      assert.deepEqual(await dates(),['2026-12-01','2025-12-24','2026-12-01','2026-12-24'])
+      await typeYear('#fromDay','2024')
+      assert.deepEqual(await dates(),['2024-12-24','2025-12-24','2024-12-24','2025-12-24'])
+      await typeYear('#toDay','20')
+      await page.evaluate(()=>document.activeElement.blur())
+      assert.deepEqual(await dates(),['2024-12-24','2025-12-24','2024-12-24','2025-12-24'])
       await page.selectOption('#range','month')
       assert.equal((await read()).actual,info.actual)
     }

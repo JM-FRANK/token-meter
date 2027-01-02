@@ -741,11 +741,24 @@ function plot(){
  }
 }
 range.onchange=month.onchange=who.onchange=()=>{historyPage=0;allModels=false;modelOptions();render()}
-fromDay.onchange=toDay.onchange=event=>{
- const input=event.target
- if(!input.value||!input.validity.valid)input.value=input===fromDay?startDay:endDay
- if(fromDay.value>toDay.value)(input===fromDay?toDay:fromDay).value=input.value
- range.onchange()
+// Each keystroke fires change, so typing 2027 passes through year 0002 and 2027-12-27 may still be ahead of today.
+// Leave both fields alone while typing, and correct them on Enter or when focus leaves.
+for(const input of [fromDay,toDay]){
+ let typing=false
+ const settle=()=>{
+  typing=false
+  if(input.validity.rangeOverflow)input.value=input.max
+  else if(!input.value||!input.validity.valid)input.value=input===fromDay?startDay:endDay
+  if(fromDay.value>toDay.value)(input===fromDay?toDay:fromDay).value=input.value
+  if(fromDay.value!==startDay||toDay.value!==endDay)range.onchange()
+ }
+ input.onpointerdown=()=>{typing=false}
+ input.onkeydown=event=>{if(event.key==='Enter')settle();else typing=true}
+ input.onchange=()=>{
+  if(!typing)settle()
+  else if(input.value&&input.validity.valid&&fromDay.value<=toDay.value)range.onchange()
+ }
+ input.onblur=settle
 }
 model.onchange=$('exact').onchange=render
 translate()
